@@ -1,8 +1,9 @@
-"""Database layer supporting SQLite (default) and PostgreSQL (via DATABASE_URL)."""
+"""Database layer with persistent Postgres connection pooling (psycopg_pool) and SQLite fallback."""
 
 from contextlib import contextmanager
 import os
 import sqlite3
+import threading
 from typing import Any, Iterator
 
 SQLITE_PATH = os.environ.get("DB_PATH", os.path.join(os.path.dirname(__file__), "social.db"))
@@ -18,60 +19,108 @@ def _adapt_sql(sql: str, postgres: bool) -> str:
 
 
 class Database:
-    """Uniform SQLite / PostgreSQL query wrapper."""
+    """Pooled PostgreSQL / thread-safe SQLite query wrapper."""
 
     def __init__(self) -> None:
         self.postgres = is_postgres()
+        self._pg_pool: Any = None
+        self._sqlite_lock = threading.RLock()
+        self._sqlite_conn: sqlite3.Connection | None = None
+        self._sqlite_path: str = ""
+
+    def startup(self) -> None:
+        self.postgres = is_postgres()
+        if self.postgres and self._pg_pool is None:
+            from psycopg.rows import dict_row
+            from psycopg_pool import ConnectionPool
+
+            url = os.environ["DATABASE_URL"].strip()
+            self._pg_pool = ConnectionPool(
+                conninfo=url,
+                min_size=2,
+                max_size=10,
+                timeout=10.0,
+                open=True,
+                kwargs={
+                    "row_factory": dict_row,
+                    "prepare_threshold": None,
+                    "connect_timeout": 10,
+                },
+            )
+
+    def shutdown(self) -> None:
+        if self._pg_pool is not None:
+            self._pg_pool.close()
+            self._pg_pool = None
+        if self._sqlite_conn is not None:
+            self._sqlite_conn.close()
+            self._sqlite_conn = None
 
     @contextmanager
     def connect(self) -> Iterator[Any]:
         if self.postgres:
-            import psycopg
-            from psycopg.rows import dict_row
-
-            url = os.environ["DATABASE_URL"].strip()
-            with psycopg.connect(url, row_factory=dict_row) as conn:
-                yield conn
+            if self._pg_pool is None:
+                self.startup()
+            with self._pg_pool.connection() as conn:
+                with conn.transaction():
+                    yield conn
         else:
             db_path = os.environ.get("DB_PATH", SQLITE_PATH)
-            os.makedirs(os.path.dirname(os.path.abspath(db_path)), exist_ok=True)
-            conn = sqlite3.connect(db_path, check_same_thread=False)
-            conn.row_factory = sqlite3.Row
-            conn.execute("PRAGMA foreign_keys = ON")
-            conn.execute("PRAGMA journal_mode = WAL")
-            try:
-                yield conn
-                conn.commit()
-            except Exception:
-                conn.rollback()
-                raise
-            finally:
-                conn.close()
+            with self._sqlite_lock:
+                if self._sqlite_conn is None or self._sqlite_path != db_path:
+                    if self._sqlite_conn is not None:
+                        self._sqlite_conn.close()
+                    os.makedirs(os.path.dirname(os.path.abspath(db_path)), exist_ok=True)
+                    conn = sqlite3.connect(db_path, check_same_thread=False)
+                    conn.row_factory = sqlite3.Row
+                    conn.execute("PRAGMA foreign_keys = ON")
+                    conn.execute("PRAGMA journal_mode = WAL")
+                    self._sqlite_conn = conn
+                    self._sqlite_path = db_path
+                try:
+                    yield self._sqlite_conn
+                    self._sqlite_conn.commit()
+                except Exception:
+                    self._sqlite_conn.rollback()
+                    raise
 
-    def fetchone(self, sql: str, params: tuple[Any, ...] = ()) -> dict[str, Any] | None:
+    def fetchone(self, sql: str, params: tuple[Any, ...] = (), conn: Any = None) -> dict[str, Any] | None:
         q = _adapt_sql(sql, self.postgres)
-        with self.connect() as conn:
+        if conn is not None:
             row = conn.execute(q, params).fetchone()
             return dict(row) if row is not None else None
+        with self.connect() as c:
+            row = c.execute(q, params).fetchone()
+            return dict(row) if row is not None else None
 
-    def fetchall(self, sql: str, params: tuple[Any, ...] = ()) -> list[dict[str, Any]]:
+    def fetchall(self, sql: str, params: tuple[Any, ...] = (), conn: Any = None) -> list[dict[str, Any]]:
         q = _adapt_sql(sql, self.postgres)
-        with self.connect() as conn:
+        if conn is not None:
             return [dict(r) for r in conn.execute(q, params).fetchall()]
+        with self.connect() as c:
+            return [dict(r) for r in c.execute(q, params).fetchall()]
 
-    def execute(self, sql: str, params: tuple[Any, ...] = ()) -> int:
+    def execute(self, sql: str, params: tuple[Any, ...] = (), conn: Any = None) -> int:
         q = _adapt_sql(sql, self.postgres)
-        with self.connect() as conn:
+        if conn is not None:
             return conn.execute(q, params).rowcount
+        with self.connect() as c:
+            return c.execute(q, params).rowcount
 
-    def insert_returning_id(self, sql: str, params: tuple[Any, ...] = ()) -> int:
+    def insert_returning_id(self, sql: str, params: tuple[Any, ...] = (), conn: Any = None) -> int:
         if self.postgres:
             q = _adapt_sql(f"{sql} RETURNING id", True)
-            with self.connect() as conn:
+            if conn is not None:
                 row = conn.execute(q, params).fetchone()
                 return int(row["id"])
-        with self.connect() as conn:
+            with self.connect() as c:
+                row = c.execute(q, params).fetchone()
+                return int(row["id"])
+        if conn is not None:
             cur = conn.execute(sql, params)
+            return int(cur.lastrowid)
+        with self.connect() as c:
+            cur = c.execute(sql, params)
             return int(cur.lastrowid)
 
 
@@ -88,7 +137,8 @@ def _ensure_column(conn: Any, table: str, column: str, col_def: str) -> None:
 
 
 def init_db() -> None:
-    """Create and migrate database tables for Relay Arcade."""
+    """Create and migrate database tables and indexes for Relay Arcade."""
+    db.startup()
     pk = "SERIAL PRIMARY KEY" if db.postgres else "INTEGER PRIMARY KEY AUTOINCREMENT"
     ts = "TIMESTAMPTZ NOT NULL DEFAULT NOW()" if db.postgres else "TEXT NOT NULL DEFAULT (datetime('now'))"
 
@@ -102,7 +152,7 @@ def init_db() -> None:
             avatar_url TEXT NOT NULL DEFAULT '',
             password_hash TEXT NOT NULL,
             xp INTEGER NOT NULL DEFAULT 0,
-            favorite_games TEXT NOT NULL DEFAULT 'Minecraft,Roblox,Valorant',
+            favorite_games TEXT NOT NULL DEFAULT '',
             created_at {ts}
         )
         """,
@@ -113,11 +163,20 @@ def init_db() -> None:
             content TEXT NOT NULL,
             image_url TEXT NOT NULL DEFAULT '',
             game_tag TEXT NOT NULL DEFAULT 'General',
+            edited_at TEXT NOT NULL DEFAULT '',
             created_at {ts}
         )
         """,
         f"""
         CREATE TABLE IF NOT EXISTS likes (
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+            created_at {ts},
+            PRIMARY KEY (user_id, post_id)
+        )
+        """,
+        f"""
+        CREATE TABLE IF NOT EXISTS bookmarks (
             user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
             created_at {ts},
@@ -142,12 +201,31 @@ def init_db() -> None:
         )
         """,
         f"""
+        CREATE TABLE IF NOT EXISTS blocks (
+            blocker_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            created_at {ts},
+            PRIMARY KEY (blocker_id, blocked_id)
+        )
+        """,
+        f"""
+        CREATE TABLE IF NOT EXISTS reports (
+            id {pk},
+            reporter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            target_type TEXT NOT NULL,
+            target_id INTEGER NOT NULL,
+            reason TEXT NOT NULL DEFAULT '',
+            created_at {ts}
+        )
+        """,
+        f"""
         CREATE TABLE IF NOT EXISTS squads (
             id {pk},
             owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             name TEXT NOT NULL,
-            game_tag TEXT NOT NULL DEFAULT 'Minecraft',
+            game_tag TEXT NOT NULL DEFAULT 'General',
             description TEXT NOT NULL DEFAULT '',
+            lobby_info TEXT NOT NULL DEFAULT '',
             max_members INTEGER NOT NULL DEFAULT 25,
             created_at {ts}
         )
@@ -165,7 +243,7 @@ def init_db() -> None:
             id {pk},
             host_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             title TEXT NOT NULL,
-            game_tag TEXT NOT NULL DEFAULT 'Minecraft',
+            game_tag TEXT NOT NULL DEFAULT 'General',
             is_live INTEGER NOT NULL DEFAULT 1,
             created_at {ts}
         )
@@ -198,6 +276,8 @@ def init_db() -> None:
             user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             content TEXT NOT NULL DEFAULT '',
             image_url TEXT NOT NULL DEFAULT '',
+            reply_to_id INTEGER REFERENCES messages(id) ON DELETE SET NULL,
+            edited_at TEXT NOT NULL DEFAULT '',
             created_at {ts}
         )
         """,
@@ -213,6 +293,18 @@ def init_db() -> None:
             created_at {ts}
         )
         """,
+        "CREATE INDEX IF NOT EXISTS idx_posts_user_id ON posts(user_id, id DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_posts_game ON posts(game_tag, id DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_likes_post ON likes(post_id)",
+        "CREATE INDEX IF NOT EXISTS idx_bookmarks_user ON bookmarks(user_id, post_id)",
+        "CREATE INDEX IF NOT EXISTS idx_comments_post ON comments(post_id, id)",
+        "CREATE INDEX IF NOT EXISTS idx_follows_following ON follows(following_id)",
+        "CREATE INDEX IF NOT EXISTS idx_squad_members_user ON squad_members(user_id)",
+        "CREATE INDEX IF NOT EXISTS idx_conv_members_user ON conversation_members(user_id)",
+        "CREATE INDEX IF NOT EXISTS idx_convs_squad ON conversations(squad_id)",
+        "CREATE INDEX IF NOT EXISTS idx_streams_live ON streams(is_live, id DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_messages_conv_id ON messages(conversation_id, id DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_notif_user_unread ON notifications(user_id, is_read, id DESC)",
     ]
 
     with db.connect() as conn:
@@ -221,22 +313,16 @@ def init_db() -> None:
 
         _ensure_column(conn, "users", "avatar_url", "TEXT NOT NULL DEFAULT ''")
         _ensure_column(conn, "users", "xp", "INTEGER NOT NULL DEFAULT 0")
-        _ensure_column(conn, "users", "favorite_games", "TEXT NOT NULL DEFAULT 'Minecraft,Roblox,Valorant'")
+        _ensure_column(conn, "users", "favorite_games", "TEXT NOT NULL DEFAULT ''")
         _ensure_column(conn, "posts", "image_url", "TEXT NOT NULL DEFAULT ''")
         _ensure_column(conn, "posts", "game_tag", "TEXT NOT NULL DEFAULT 'General'")
+        _ensure_column(conn, "posts", "edited_at", "TEXT NOT NULL DEFAULT ''")
+        _ensure_column(conn, "squads", "lobby_info", "TEXT NOT NULL DEFAULT ''")
+        _ensure_column(conn, "messages", "reply_to_id", "INTEGER REFERENCES messages(id) ON DELETE SET NULL")
+        _ensure_column(conn, "messages", "edited_at", "TEXT NOT NULL DEFAULT ''")
 
-    # Seed default public game chat rooms if none exist
-    existing_public = db.fetchone("SELECT id FROM conversations WHERE kind = 'public' LIMIT 1")
-    if not existing_public:
-        defaults = [
-            ("General Hangout", "General", "public:general"),
-            ("Minecraft Multiplayer", "Minecraft", "public:minecraft"),
-            ("Roblox Squads", "Roblox", "public:roblox"),
-            ("Valorant LFG", "Valorant", "public:valorant"),
-            ("Mobile Gaming", "Mobile", "public:mobile"),
-        ]
-        for title, tag, dm_key in defaults:
-            db.execute(
-                "INSERT INTO conversations (kind, title, game_tag, dm_key) VALUES ('public', ?, ?, ?)",
-                (title, tag, dm_key),
-            )
+        # Purge previously seeded fake public rooms
+        conn.execute(
+            _adapt_sql("DELETE FROM conversations WHERE dm_key LIKE ?", db.postgres),
+            ("public:%",),
+        )

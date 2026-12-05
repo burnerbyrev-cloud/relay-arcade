@@ -1,4 +1,4 @@
-"""WebSocket connection manager for live feed events, multi-room chats, DMs, and notifications."""
+"""Concurrent WebSocket connection manager for live feeds, channels, typing, and notifications."""
 
 import asyncio
 from typing import Any, Iterable
@@ -7,7 +7,7 @@ from fastapi import WebSocket
 
 
 class ConnectionManager:
-    """Tracks connected WebSocket clients and routes global or user-targeted JSON events."""
+    """Tracks connected WebSocket clients and dispatches events concurrently."""
 
     def __init__(self) -> None:
         self._connections: dict[WebSocket, int | None] = {}
@@ -23,26 +23,44 @@ class ConnectionManager:
         await self.broadcast_presence()
 
     async def disconnect(self, websocket: WebSocket) -> None:
+        removed = False
         async with self._lock:
-            existed = websocket in self._connections
-            uid = self._connections.pop(websocket, None)
-            if uid is not None and uid in self._user_sockets:
-                self._user_sockets[uid].discard(websocket)
-                if not self._user_sockets[uid]:
-                    self._user_sockets.pop(uid, None)
-        if existed:
+            if websocket in self._connections:
+                removed = True
+                uid = self._connections.pop(websocket, None)
+                if uid is not None and uid in self._user_sockets:
+                    self._user_sockets[uid].discard(websocket)
+                    if not self._user_sockets[uid]:
+                        self._user_sockets.pop(uid, None)
+        if removed:
+            await self.broadcast_presence()
+
+    async def _prune_dead(self, dead: list[WebSocket]) -> None:
+        if not dead:
+            return
+        removed = False
+        async with self._lock:
+            for ws in dead:
+                if ws in self._connections:
+                    removed = True
+                    uid = self._connections.pop(ws, None)
+                    if uid is not None and uid in self._user_sockets:
+                        self._user_sockets[uid].discard(ws)
+                        if not self._user_sockets[uid]:
+                            self._user_sockets.pop(uid, None)
+        if removed:
             await self.broadcast_presence()
 
     async def _send_many(self, targets: list[WebSocket], message: dict[str, Any]) -> None:
-        dead: list[WebSocket] = []
-        for ws in targets:
-            try:
-                await ws.send_json(message)
-            except Exception:
-                dead.append(ws)
+        if not targets:
+            return
+        results = await asyncio.gather(
+            *(ws.send_json(message) for ws in targets),
+            return_exceptions=True,
+        )
+        dead = [ws for ws, res in zip(targets, results) if isinstance(res, Exception)]
         if dead:
-            for ws in dead:
-                await self.disconnect(ws)
+            await self._prune_dead(dead)
 
     async def broadcast(self, event_type: str, payload: dict[str, Any]) -> None:
         async with self._lock:
@@ -54,15 +72,25 @@ class ConnectionManager:
             targets: list[WebSocket] = []
             for uid in set(user_ids):
                 targets.extend(self._user_sockets.get(uid, ()))
-        if targets:
-            await self._send_many(targets, {"type": event_type, "data": payload})
+        await self._send_many(targets, {"type": event_type, "data": payload})
 
     async def broadcast_presence(self) -> None:
         async with self._lock:
             count = len(self._connections)
             online_uids = list(self._user_sockets.keys())
-            targets = list(self._connections.keys())
-        await self._send_many(targets, {"type": "presence", "data": {"online": count, "online_user_ids": online_uids}})
+            auth_targets = [ws for ws, uid in self._connections.items() if uid is not None]
+            guest_targets = [ws for ws, uid in self._connections.items() if uid is None]
+
+        await asyncio.gather(
+            self._send_many(
+                auth_targets,
+                {"type": "presence", "data": {"online": count, "online_user_ids": online_uids}},
+            ),
+            self._send_many(
+                guest_targets,
+                {"type": "presence", "data": {"online": count}},
+            ),
+        )
 
 
 ws_manager = ConnectionManager()

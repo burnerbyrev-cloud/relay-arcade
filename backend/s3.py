@@ -1,4 +1,4 @@
-"""Minimal AWS SigV4 client for Neon Object Storage (path-style S3)."""
+"""Minimal AWS SigV4 client and magic-byte image validation for Neon Object Storage."""
 
 import datetime
 import hashlib
@@ -17,6 +17,19 @@ def s3_configured() -> bool:
     )
 
 
+def detect_image_type(data: bytes) -> tuple[str, str] | None:
+    """Verify image signature from magic bytes and return (content_type, ext)."""
+    if data.startswith(b"\xff\xd8\xff"):
+        return ("image/jpeg", "jpg")
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ("image/png", "png")
+    if data.startswith((b"GIF87a", b"GIF89a")):
+        return ("image/gif", "gif")
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return ("image/webp", "webp")
+    return None
+
+
 def _sign(key: bytes, msg: str) -> bytes:
     return hmac.new(key, msg.encode("utf-8"), hashlib.sha256).digest()
 
@@ -29,7 +42,8 @@ def _sigv4_headers(method: str, key_path: str, payload: bytes, content_type: str
 
     parsed = urllib.parse.urlparse(endpoint)
     host = parsed.netloc
-    canonical_uri = f"/{BUCKET}/{key_path.lstrip('/')}"
+    encoded_key = urllib.parse.quote(key_path.lstrip("/"), safe="/-_.~")
+    canonical_uri = f"/{BUCKET}/{encoded_key}"
     url = f"{endpoint}{canonical_uri}"
 
     now = datetime.datetime.now(datetime.timezone.utc)
