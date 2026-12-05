@@ -1,0 +1,12 @@
+name = "relay-arcade-proxy"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+# Replace with your deployed Render service URL:
+RENDER_ORIGIN = "https://relay-arcade.onrender.com"
+# Set to "true" only if you want Cron keep-alive pings (watch Render's 750 free hours/month cap).
+ENABLE_KEEPALIVE = "false"
+
+[triggers]
+crons = ["*/10 * * * *"]
