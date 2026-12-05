@@ -879,9 +879,10 @@ def list_chats(viewer: dict[str, Any] | None = Depends(get_optional_user)) -> di
     pub_rows = db.fetchall(
         """
         SELECT * FROM conversations
-        WHERE kind = 'public' AND COALESCE(dm_key, '') NOT LIKE 'stream:%'
+        WHERE kind = 'public' AND COALESCE(dm_key, '') NOT LIKE ?
         ORDER BY id ASC
-        """
+        """,
+        ("stream:%",),
     )
     public_rooms = [_hydrate_conversation(r, viewer_id) for r in pub_rows]
     return {"inbox": inbox, "public_rooms": public_rooms}
