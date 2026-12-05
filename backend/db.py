@@ -14,9 +14,7 @@ def is_postgres() -> bool:
 
 
 def _adapt_sql(sql: str, postgres: bool) -> str:
-    if not postgres:
-        return sql
-    return sql.replace("?", "%s")
+    return sql.replace("?", "%s") if postgres else sql
 
 
 class Database:
@@ -53,21 +51,18 @@ class Database:
     def fetchone(self, sql: str, params: tuple[Any, ...] = ()) -> dict[str, Any] | None:
         q = _adapt_sql(sql, self.postgres)
         with self.connect() as conn:
-            cur = conn.execute(q, params)
-            row = cur.fetchone()
+            row = conn.execute(q, params).fetchone()
             return dict(row) if row is not None else None
 
     def fetchall(self, sql: str, params: tuple[Any, ...] = ()) -> list[dict[str, Any]]:
         q = _adapt_sql(sql, self.postgres)
         with self.connect() as conn:
-            cur = conn.execute(q, params)
-            return [dict(r) for r in cur.fetchall()]
+            return [dict(r) for r in conn.execute(q, params).fetchall()]
 
     def execute(self, sql: str, params: tuple[Any, ...] = ()) -> int:
         q = _adapt_sql(sql, self.postgres)
         with self.connect() as conn:
-            cur = conn.execute(q, params)
-            return cur.rowcount
+            return conn.execute(q, params).rowcount
 
     def insert_returning_id(self, sql: str, params: tuple[Any, ...] = ()) -> int:
         if self.postgres:
@@ -96,7 +91,6 @@ def init_db() -> None:
     """Create and migrate database tables for Relay Arcade."""
     pk = "SERIAL PRIMARY KEY" if db.postgres else "INTEGER PRIMARY KEY AUTOINCREMENT"
     ts = "TIMESTAMPTZ NOT NULL DEFAULT NOW()" if db.postgres else "TEXT NOT NULL DEFAULT (datetime('now'))"
-    bool_true = "TRUE" if db.postgres else "1"
 
     statements = [
         f"""
@@ -105,11 +99,10 @@ def init_db() -> None:
             username TEXT NOT NULL UNIQUE,
             display_name TEXT NOT NULL,
             bio TEXT NOT NULL DEFAULT '',
+            avatar_url TEXT NOT NULL DEFAULT '',
             password_hash TEXT NOT NULL,
             xp INTEGER NOT NULL DEFAULT 0,
-            tokens INTEGER NOT NULL DEFAULT 100,
             favorite_games TEXT NOT NULL DEFAULT 'Minecraft,Roblox,Valorant',
-            frame TEXT NOT NULL DEFAULT 'orange',
             created_at {ts}
         )
         """,
@@ -118,6 +111,7 @@ def init_db() -> None:
             id {pk},
             user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             content TEXT NOT NULL,
+            image_url TEXT NOT NULL DEFAULT '',
             game_tag TEXT NOT NULL DEFAULT 'General',
             created_at {ts}
         )
@@ -128,15 +122,6 @@ def init_db() -> None:
             post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
             created_at {ts},
             PRIMARY KEY (user_id, post_id)
-        )
-        """,
-        f"""
-        CREATE TABLE IF NOT EXISTS buffs (
-            id {pk},
-            from_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-            post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
-            amount INTEGER NOT NULL DEFAULT 10,
-            created_at {ts}
         )
         """,
         f"""
@@ -157,22 +142,13 @@ def init_db() -> None:
         )
         """,
         f"""
-        CREATE TABLE IF NOT EXISTS chat_messages (
-            id {pk},
-            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-            room TEXT NOT NULL DEFAULT 'global',
-            content TEXT NOT NULL,
-            created_at {ts}
-        )
-        """,
-        f"""
         CREATE TABLE IF NOT EXISTS squads (
             id {pk},
             owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             name TEXT NOT NULL,
             game_tag TEXT NOT NULL DEFAULT 'Minecraft',
             description TEXT NOT NULL DEFAULT '',
-            max_members INTEGER NOT NULL DEFAULT 10,
+            max_members INTEGER NOT NULL DEFAULT 25,
             created_at {ts}
         )
         """,
@@ -194,17 +170,73 @@ def init_db() -> None:
             created_at {ts}
         )
         """,
+        f"""
+        CREATE TABLE IF NOT EXISTS conversations (
+            id {pk},
+            kind TEXT NOT NULL DEFAULT 'public',
+            title TEXT NOT NULL DEFAULT '',
+            game_tag TEXT NOT NULL DEFAULT 'General',
+            dm_key TEXT UNIQUE,
+            squad_id INTEGER REFERENCES squads(id) ON DELETE CASCADE,
+            created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+            created_at {ts}
+        )
+        """,
+        f"""
+        CREATE TABLE IF NOT EXISTS conversation_members (
+            conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            last_read_id INTEGER NOT NULL DEFAULT 0,
+            joined_at {ts},
+            PRIMARY KEY (conversation_id, user_id)
+        )
+        """,
+        f"""
+        CREATE TABLE IF NOT EXISTS messages (
+            id {pk},
+            conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            content TEXT NOT NULL DEFAULT '',
+            image_url TEXT NOT NULL DEFAULT '',
+            created_at {ts}
+        )
+        """,
+        f"""
+        CREATE TABLE IF NOT EXISTS notifications (
+            id {pk},
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            actor_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+            kind TEXT NOT NULL,
+            text TEXT NOT NULL,
+            ref_id INTEGER NOT NULL DEFAULT 0,
+            is_read INTEGER NOT NULL DEFAULT 0,
+            created_at {ts}
+        )
+        """,
     ]
 
     with db.connect() as conn:
         for stmt in statements:
             conn.execute(stmt)
 
-        # Safe additive migrations for pre-existing tables in Neon Postgres / SQLite
+        _ensure_column(conn, "users", "avatar_url", "TEXT NOT NULL DEFAULT ''")
         _ensure_column(conn, "users", "xp", "INTEGER NOT NULL DEFAULT 0")
-        _ensure_column(conn, "users", "tokens", "INTEGER NOT NULL DEFAULT 100")
         _ensure_column(conn, "users", "favorite_games", "TEXT NOT NULL DEFAULT 'Minecraft,Roblox,Valorant'")
-        _ensure_column(conn, "users", "frame", "TEXT NOT NULL DEFAULT 'orange'")
+        _ensure_column(conn, "posts", "image_url", "TEXT NOT NULL DEFAULT ''")
         _ensure_column(conn, "posts", "game_tag", "TEXT NOT NULL DEFAULT 'General'")
-        _ensure_column(conn, "chat_messages", "room", "TEXT NOT NULL DEFAULT 'global'")
-        _ = bool_true
+
+    # Seed default public game chat rooms if none exist
+    existing_public = db.fetchone("SELECT id FROM conversations WHERE kind = 'public' LIMIT 1")
+    if not existing_public:
+        defaults = [
+            ("General Hangout", "General", "public:general"),
+            ("Minecraft Multiplayer", "Minecraft", "public:minecraft"),
+            ("Roblox Squads", "Roblox", "public:roblox"),
+            ("Valorant LFG", "Valorant", "public:valorant"),
+            ("Mobile Gaming", "Mobile", "public:mobile"),
+        ]
+        for title, tag, dm_key in defaults:
+            db.execute(
+                "INSERT INTO conversations (kind, title, game_tag, dm_key) VALUES ('public', ?, ?, ?)",
+                (title, tag, dm_key),
+            )

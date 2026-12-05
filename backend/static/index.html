@@ -7,205 +7,252 @@
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
-  <div class="arcade-shell">
-    <!-- Desktop Left Arcade Rail -->
-    <aside class="left-rail">
-      <div class="arcade-brand">
-        <span class="arcade-logo">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4">
-            <path d="M6 12h4m-2-2v4m7-1h.01M18 11h.01M4 8a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v5a5 5 0 0 1-5 5h-1.5l-2-2h-3l-2 2H9a5 5 0 0 1-5-5V8z"/>
-          </svg>
-        </span>
-        <span>Relay Arcade</span>
+  <div id="appRoot" class="app">
+    <!-- Top AppBar -->
+    <header class="appbar" id="mainAppBar">
+      <div class="row">
+        <div id="topAvatarSlot"></div>
+        <span class="appbar-title" id="appBarTitle">Home</span>
       </div>
 
-      <nav class="rail-nav">
-        <button class="nav-item active" data-view="home" type="button">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-10.5z"/></svg>
-          <span>Home</span>
+      <div class="row" style="gap:4px">
+        <button class="icon-action" id="openSearchBtn" type="button" aria-label="Search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
         </button>
-        <button class="nav-item" data-view="squads" type="button">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-          <span>Squads</span>
+        <button class="icon-action" id="openNotifBtn" type="button" aria-label="Notifications">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span id="notifBadge" class="badge-dot hidden">0</span>
         </button>
-        <button class="nav-item" data-view="chat" type="button">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/></svg>
-          <span>Live Chat</span>
-        </button>
-        <button class="nav-item" id="railProfileBtn" type="button">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
-          <span>Profile</span>
-        </button>
-      </nav>
+      </div>
+    </header>
 
-      <button class="btn btn-full" id="railPlusBtn" type="button">+ Create / Go Live</button>
-
-      <div style="margin-top:auto" id="railUserCard"></div>
-    </aside>
-
-    <!-- Center Stage -->
-    <main class="center-stage">
-      <header class="top-bar">
-        <div class="row">
-          <span class="arcade-logo mobile-only" style="width:30px;height:30px">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4">
-              <path d="M6 12h4m-2-2v4m7-1h.01M18 11h.01M4 8a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v5a5 5 0 0 1-5 5h-1.5l-2-2h-3l-2 2H9a5 5 0 0 1-5-5V8z"/>
-            </svg>
-          </span>
-          <strong id="pageHeading" style="font-size:1rem">Arcade Feed</strong>
+    <!-- Scrollable Main Area -->
+    <main id="mainScroll" class="main-scroll">
+      <!-- HOME TAB -->
+      <section id="tabHome">
+        <div class="subtabs">
+          <button class="subtab active" data-feed="all" type="button">For You</button>
+          <button class="subtab" data-feed="following" type="button">Following</button>
         </div>
 
-        <div class="row">
-          <span id="tokenBalancePill" class="token-pill hidden">🪙 100</span>
-          <span class="online-pill"><span id="wsDot" class="dot"></span><span id="onlineText">0</span></span>
-          <span class="mobile-only" id="mobileAuthSlot"></span>
-        </div>
-      </header>
-
-      <!-- HOME VIEW -->
-      <section id="homeView">
-        <div class="section-head">
-          <span class="section-title"><span class="live-badge">LIVE</span> Now Streaming</span>
-          <button class="btn btn-live" style="padding:5px 10px;font-size:0.78rem" id="quickGoLiveBtn" type="button">Go Live</button>
-        </div>
-        <div id="streamsStrip" class="streams-strip"></div>
-
-        <div id="gamePills" class="game-pills">
-          <button class="pill-btn active" data-game="All" type="button">All Games</button>
-          <button class="pill-btn" data-game="Minecraft" type="button">Minecraft</button>
-          <button class="pill-btn" data-game="Roblox" type="button">Roblox</button>
-          <button class="pill-btn" data-game="Valorant" type="button">Valorant</button>
-          <button class="pill-btn" data-game="Mobile" type="button">Mobile</button>
-          <button class="pill-btn" data-game="Clips" type="button">Clips</button>
-          <button class="pill-btn" data-game="General" type="button">General</button>
-        </div>
-
-        <div id="postsList"></div>
-      </section>
-
-      <!-- SQUADS VIEW -->
-      <section id="squadsView" class="hidden">
-        <div class="section-head">
-          <span class="section-title">Gaming Squads &amp; Clubs</span>
-          <button class="btn" style="padding:6px 12px;font-size:0.8rem" id="openCreateSquadBtn" type="button">+ New Squad</button>
-        </div>
-        <div id="squadsList" class="squad-grid"></div>
-      </section>
-
-      <!-- LIVE CHAT / ROOMS VIEW -->
-      <section id="chatView" class="hidden">
-        <div style="padding:12px 14px">
-          <div class="widget-card">
-            <div class="row between" style="margin-bottom:10px">
-              <strong id="chatRoomTitle">Global Arcade Lounge</strong>
-              <select id="chatRoomSelect" class="input" style="width:auto;padding:5px 10px;font-size:0.82rem">
-                <option value="global">Global Lounge</option>
-              </select>
-            </div>
-            <div id="mainChatStream" class="chat-stream" style="height:56vh"></div>
-            <form id="mainChatForm" class="row">
-              <input id="mainChatInput" class="input" type="text" maxlength="500" placeholder="Say hi to the squad..." />
-              <button class="btn" type="submit">Send</button>
-            </form>
+        <div id="homeLiveWrap" class="hidden">
+          <div style="padding:10px 14px 4px" class="row between">
+            <strong style="font-size:0.88rem">Live Now</strong>
+            <button class="btn btn-sm btn-secondary" onclick="switchTab('live')" type="button">See all</button>
           </div>
+          <div id="homeStreamsRow" class="streams-hscroll"></div>
+        </div>
+
+        <div id="gameFilterChips" class="chips-row">
+          <button class="chip active" data-game="All" type="button">All</button>
+          <button class="chip" data-game="Minecraft" type="button">Minecraft</button>
+          <button class="chip" data-game="Roblox" type="button">Roblox</button>
+          <button class="chip" data-game="Valorant" type="button">Valorant</button>
+          <button class="chip" data-game="Mobile" type="button">Mobile</button>
+          <button class="chip" data-game="Clips" type="button">Clips</button>
+          <button class="chip" data-game="General" type="button">General</button>
+        </div>
+
+        <div id="feedList" class="feed-list"></div>
+      </section>
+
+      <!-- LIVE TAB -->
+      <section id="tabLive" class="hidden">
+        <div style="padding:12px 14px 4px" class="row between">
+          <strong>Live Broadcasts</strong>
+          <button class="btn btn-sm" id="liveTabStartBtn" type="button">Go Live</button>
+        </div>
+        <div id="liveStreamsGrid" class="streams-grid"></div>
+      </section>
+
+      <!-- GAMES & SQUADS TAB -->
+      <section id="tabGames" class="hidden">
+        <div style="padding:12px 14px 4px"><strong>Browse by Game</strong></div>
+        <div class="games-grid">
+          <div class="game-card" onclick="filterFeedByGame('Minecraft')"><strong>Minecraft</strong><span class="muted">Survival, SMP &amp; Bedrock</span></div>
+          <div class="game-card" onclick="filterFeedByGame('Roblox')"><strong>Roblox</strong><span class="muted">Experiences &amp; Hangouts</span></div>
+          <div class="game-card" onclick="filterFeedByGame('Valorant')"><strong>Valorant</strong><span class="muted">Ranked &amp; LFG Squads</span></div>
+          <div class="game-card" onclick="filterFeedByGame('Mobile')"><strong>Mobile Gaming</strong><span class="muted">PUBG, CODM, Brawl Stars</span></div>
+        </div>
+
+        <div style="padding:8px 14px 10px" class="row between">
+          <strong>Squads &amp; Communities</strong>
+          <button class="btn btn-sm" id="newSquadBtn" type="button">+ New Squad</button>
+        </div>
+        <div id="squadsList"></div>
+      </section>
+
+      <!-- CHAT TAB (Inbox + Messenger Thread) -->
+      <section id="tabChat" class="chat-shell hidden">
+        <!-- Inbox Column -->
+        <div class="chat-inbox">
+          <div class="subtabs">
+            <button class="subtab active" data-chatbox="messages" type="button">Messages</button>
+            <button class="subtab" data-chatbox="public" type="button">Public Rooms</button>
+          </div>
+          <div style="padding:8px 14px;border-bottom:1px solid var(--border)" class="row between">
+            <span class="muted" id="chatInboxHint">Direct messages &amp; squad chats</span>
+            <button class="btn btn-sm" id="newChatBtn" type="button">+ New Chat</button>
+          </div>
+          <div id="chatListScroll" class="chat-list-scroll"></div>
+        </div>
+
+        <!-- Active Conversation Thread -->
+        <div class="chat-thread">
+          <div class="thread-header">
+            <div class="row" style="min-width:0">
+              <button class="icon-action chat-back-btn" id="chatBackBtn" type="button" aria-label="Back">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 18l-6-6 6-6"/></svg>
+              </button>
+              <div id="threadAvatarSlot"></div>
+              <div style="min-width:0">
+                <div id="threadTitle" style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Select a chat</div>
+                <div id="threadSubtitle" class="muted">Direct messages &amp; game rooms</div>
+              </div>
+            </div>
+          </div>
+
+          <div id="threadMessages" class="thread-messages"></div>
+
+          <form id="threadForm" class="thread-composer">
+            <label class="icon-action" title="Send image" style="margin:0">
+              <input id="chatImageInput" type="file" accept="image/*" class="hidden" />
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+            </label>
+            <input id="threadInput" class="field" type="text" maxlength="1000" placeholder="Message..." style="flex:1;padding:9px 12px" />
+            <button class="btn btn-sm" style="min-height:40px;padding:0 14px" type="submit">Send</button>
+          </form>
         </div>
       </section>
     </main>
 
-    <!-- Desktop Right Rail -->
-    <aside class="right-rail">
-      <div class="widget-card" style="flex:1;display:flex;flex-direction:column;min-height:0">
-        <div class="row between" style="margin-bottom:8px">
-          <strong style="font-size:0.9rem">Live Lounge</strong>
-          <span class="muted" id="wsStateLabel">Connecting...</span>
-        </div>
-        <div id="railChatStream" class="chat-stream" style="flex:1;height:auto"></div>
-        <form id="railChatForm" class="row">
-          <input id="railChatInput" class="input" type="text" maxlength="500" placeholder="Send message..." />
-          <button class="btn" type="submit">Send</button>
-        </form>
+    <!-- 5-Tab Bottom Navigation (Omlet Arcade Layout) -->
+    <nav class="bottom-nav" id="bottomNav">
+      <button class="nav-tab active" data-tab="home" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-10.5z"/></svg>
+        <span>Home</span>
+      </button>
+      <button class="nav-tab" data-tab="live" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+        <span>Live</span>
+      </button>
+      <div class="nav-center-wrap">
+        <button class="nav-plus" id="centerPlusBtn" type="button" aria-label="Create">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
       </div>
-    </aside>
+      <button class="nav-tab" data-tab="games" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 12h4m-2-2v4m7-1h.01M18 11h.01M4 8a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v5a5 5 0 0 1-5 5h-1.5l-2-2h-3l-2 2H9a5 5 0 0 1-5-5V8z"/></svg>
+        <span>Games</span>
+      </button>
+      <button class="nav-tab" data-tab="chat" type="button" style="position:relative">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/></svg>
+        <span>Chat</span>
+        <span id="chatTabBadge" class="badge-dot hidden" style="top:4px;right:16px">0</span>
+      </button>
+    </nav>
   </div>
 
-  <!-- Omlet 5-Tab Bottom Navigation -->
-  <nav class="bottom-nav">
-    <button class="bnav-btn active" data-view="home" type="button">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-10.5z"/></svg>
-      <span>Home</span>
-    </button>
-    <button class="bnav-btn" data-view="squads" type="button">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg>
-      <span>Squads</span>
-    </button>
-    <button class="bnav-plus" id="mobilePlusBtn" type="button" aria-label="Create">
-      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M12 5v14M5 12h14"/></svg>
-    </button>
-    <button class="bnav-btn" data-view="chat" type="button">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/></svg>
-      <span>Chat</span>
-    </button>
-    <button class="bnav-btn" id="mobileProfileBtn" type="button">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
-      <span>Me</span>
-    </button>
-  </nav>
-
-  <!-- Plus Action Hub Sheet -->
-  <div id="plusSheet" class="sheet-backdrop hidden">
-    <div class="sheet-panel">
-      <div class="row between" style="margin-bottom:12px">
-        <strong style="font-size:1rem">Arcade Action</strong>
-        <button class="btn btn-ghost" onclick="closeSheet('plusSheet')" type="button">Close</button>
-      </div>
-      <div class="plus-grid">
-        <button class="plus-option" id="actNewPost" type="button">
-          <span class="arcade-logo">📝</span>
-          <div><strong>Create Post</strong><div class="muted">Share a clip, meme, or status (+15 XP)</div></div>
-        </button>
-        <button class="plus-option" id="actCreateSquad" type="button">
-          <span class="arcade-logo" style="background:linear-gradient(135deg,#8b5cf6,#06b6d4)">🛡️</span>
-          <div><strong>Create Squad</strong><div class="muted">Open a multiplayer/game club (+20 XP)</div></div>
-        </button>
-        <button class="plus-option" id="actGoLive" type="button">
-          <span class="arcade-logo" style="background:linear-gradient(135deg,#ff3b5c,#ff6b00)">📡</span>
-          <div><strong>Go Live Room</strong><div class="muted">Start a live stream room &amp; chat (+25 XP)</div></div>
-        </button>
-      </div>
+  <!-- Omlet '+' Chooser Overlay -->
+  <div id="chooserOverlay" class="chooser-overlay hidden">
+    <div class="chooser-grid">
+      <button class="chooser-item" id="choosePostBtn" type="button">
+        <span class="chooser-circle" style="background:var(--orange)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        </span>
+        <span>Post</span>
+      </button>
+      <button class="chooser-item" id="chooseLiveBtn" type="button">
+        <span class="chooser-circle" style="background:var(--red)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+        </span>
+        <span>Go Live</span>
+      </button>
+      <button class="chooser-item" id="chooseSquadBtn" type="button">
+        <span class="chooser-circle" style="background:var(--blue)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+        </span>
+        <span>New Squad</span>
+      </button>
+      <button class="chooser-item" id="chooseChatBtn" type="button">
+        <span class="chooser-circle" style="background:var(--green)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/></svg>
+        </span>
+        <span>New Chat</span>
+      </button>
     </div>
+    <button class="btn btn-secondary" style="width:160px;margin:0 auto" onclick="closeEl('chooserOverlay')" type="button">Cancel</button>
+  </div>
+
+  <!-- Full-Screen Profile Subpage -->
+  <div id="profilePage" class="subpage hidden">
+    <header class="appbar">
+      <div class="row">
+        <button class="icon-action" onclick="closeEl('profilePage')" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <span class="appbar-title" id="profilePageTitle">Profile</span>
+      </div>
+      <div id="profileTopActions"></div>
+    </header>
+    <div id="profileScroll" style="flex:1;overflow-y:auto"></div>
+  </div>
+
+  <!-- Full-Screen Search Subpage -->
+  <div id="searchPage" class="subpage hidden">
+    <header class="appbar">
+      <button class="icon-action" onclick="closeEl('searchPage')" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <input id="globalSearchInput" class="field" type="search" placeholder="Search gamers or posts..." style="flex:1;padding:8px 12px" />
+    </header>
+    <div id="searchResults" style="flex:1;overflow-y:auto;padding-bottom:24px"></div>
+  </div>
+
+  <!-- Full-Screen Notifications Subpage -->
+  <div id="notifPage" class="subpage hidden">
+    <header class="appbar">
+      <div class="row">
+        <button class="icon-action" onclick="closeEl('notifPage')" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <span class="appbar-title">Notifications</span>
+      </div>
+    </header>
+    <div id="notifList" style="flex:1;overflow-y:auto"></div>
   </div>
 
   <!-- Auth Sheet -->
   <div id="authSheet" class="sheet-backdrop hidden">
     <div class="sheet-panel">
-      <div class="row between" style="margin-bottom:12px">
+      <div class="row between" style="margin-bottom:14px">
         <div class="row">
-          <button id="modeLoginBtn" class="pill-btn active" type="button">Log In</button>
-          <button id="modeRegBtn" class="pill-btn" type="button">Join Arcade</button>
+          <button id="modeLoginBtn" class="chip active" type="button">Log In</button>
+          <button id="modeRegBtn" class="chip" type="button">Create Account</button>
         </div>
-        <button class="btn btn-ghost" onclick="closeSheet('authSheet')" type="button">Close</button>
+        <button class="btn btn-sm btn-secondary" onclick="closeEl('authSheet')" type="button">Close</button>
       </div>
       <form id="authForm">
-        <input id="authUsername" class="input" type="text" placeholder="Gamer tag (3-24 chars)" required style="margin-bottom:8px" />
-        <input id="authPassword" class="input" type="password" placeholder="Password (min 6 chars)" required style="margin-bottom:8px" />
+        <input id="authUsername" class="field" type="text" placeholder="Username (3-24 chars)" required style="margin-bottom:10px" />
+        <input id="authPassword" class="field" type="password" placeholder="Password (min 6 chars)" required style="margin-bottom:10px" />
         <div id="regExtras" class="hidden">
-          <input id="authDisplayName" class="input" type="text" placeholder="Display name" style="margin-bottom:8px" />
-          <input id="authBio" class="input" type="text" placeholder="Bio / main games" style="margin-bottom:8px" />
+          <input id="authDisplayName" class="field" type="text" placeholder="Display name" style="margin-bottom:10px" />
+          <input id="authBio" class="field" type="text" placeholder="Bio / main games" style="margin-bottom:10px" />
         </div>
         <button id="authSubmitBtn" class="btn btn-full" type="submit">Log In</button>
       </form>
     </div>
   </div>
 
-  <!-- Post Composer Sheet -->
+  <!-- Post Sheet -->
   <div id="postSheet" class="sheet-backdrop hidden">
     <div class="sheet-panel">
-      <div class="row between" style="margin-bottom:10px">
-        <strong>New Arcade Post</strong>
-        <button class="btn btn-ghost" onclick="closeSheet('postSheet')" type="button">Cancel</button>
+      <div class="row between" style="margin-bottom:12px">
+        <strong>Create Post</strong>
+        <button class="btn btn-sm btn-secondary" onclick="closeEl('postSheet')" type="button">Cancel</button>
       </div>
       <form id="postForm">
-        <select id="postGameTag" class="input" style="margin-bottom:8px">
+        <select id="postGameTag" class="field" style="margin-bottom:10px">
           <option value="Minecraft">Minecraft</option>
           <option value="Roblox">Roblox</option>
           <option value="Valorant">Valorant</option>
@@ -213,8 +260,48 @@
           <option value="Clips">Clips</option>
           <option value="General">General</option>
         </select>
-        <textarea id="postContent" maxlength="500" placeholder="Drop a clip note, LFG, or update..." style="margin-bottom:10px"></textarea>
-        <button class="btn btn-full" type="submit">Publish (+15 XP)</button>
+        <textarea id="postContent" class="field" maxlength="500" placeholder="Share something with the community..." style="margin-bottom:10px"></textarea>
+        <div class="row between" style="margin-bottom:12px">
+          <label class="btn btn-sm btn-secondary" style="margin:0">
+            <input id="postImageInput" type="file" accept="image/*" class="hidden" />
+            <span>Attach Image</span>
+          </label>
+          <span id="postImageStatus" class="muted"></span>
+        </div>
+        <button class="btn btn-full" type="submit">Post</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- New Chat / DM / Group Sheet -->
+  <div id="newChatSheet" class="sheet-backdrop hidden">
+    <div class="sheet-panel">
+      <div class="row between" style="margin-bottom:12px">
+        <div class="row">
+          <button id="ncModeDm" class="chip active" type="button">Direct Message</button>
+          <button id="ncModeRoom" class="chip" type="button">Create Room</button>
+        </div>
+        <button class="btn btn-sm btn-secondary" onclick="closeEl('newChatSheet')" type="button">Close</button>
+      </div>
+      <div id="ncDmPane">
+        <input id="dmSearchUser" class="field" type="search" placeholder="Search @username to message..." style="margin-bottom:10px" />
+        <div id="dmUserResults" style="max-height:240px;overflow-y:auto"></div>
+      </div>
+      <form id="ncRoomForm" class="hidden">
+        <input id="roomTitleInput" class="field" type="text" maxlength="48" placeholder="Chat room name" required style="margin-bottom:10px" />
+        <select id="roomKindSelect" class="field" style="margin-bottom:10px">
+          <option value="group">Private Group Chat</option>
+          <option value="public">Public Game Room</option>
+        </select>
+        <select id="roomGameSelect" class="field" style="margin-bottom:10px">
+          <option value="General">General</option>
+          <option value="Minecraft">Minecraft</option>
+          <option value="Roblox">Roblox</option>
+          <option value="Valorant">Valorant</option>
+          <option value="Mobile">Mobile</option>
+        </select>
+        <input id="roomMembersInput" class="field" type="text" placeholder="Invite usernames (comma separated)" style="margin-bottom:12px" />
+        <button class="btn btn-full" type="submit">Create Chat</button>
       </form>
     </div>
   </div>
@@ -222,62 +309,70 @@
   <!-- Create Squad Sheet -->
   <div id="squadSheet" class="sheet-backdrop hidden">
     <div class="sheet-panel">
-      <div class="row between" style="margin-bottom:10px">
-        <strong>Create Gaming Squad</strong>
-        <button class="btn btn-ghost" onclick="closeSheet('squadSheet')" type="button">Cancel</button>
+      <div class="row between" style="margin-bottom:12px">
+        <strong>Create Squad</strong>
+        <button class="btn btn-sm btn-secondary" onclick="closeEl('squadSheet')" type="button">Cancel</button>
       </div>
       <form id="squadForm">
-        <input id="squadName" class="input" type="text" maxlength="48" placeholder="Squad name" required style="margin-bottom:8px" />
-        <select id="squadGame" class="input" style="margin-bottom:8px">
+        <input id="squadName" class="field" type="text" maxlength="48" placeholder="Squad name" required style="margin-bottom:10px" />
+        <select id="squadGame" class="field" style="margin-bottom:10px">
           <option value="Minecraft">Minecraft</option>
           <option value="Roblox">Roblox</option>
           <option value="Valorant">Valorant</option>
           <option value="Mobile">Mobile</option>
           <option value="General">General</option>
         </select>
-        <input id="squadMax" class="input" type="number" min="2" max="100" value="10" placeholder="Max members" style="margin-bottom:8px" />
-        <textarea id="squadDesc" maxlength="200" placeholder="Squad rules or server info..." style="margin-bottom:10px"></textarea>
-        <button class="btn btn-full" type="submit">Launch Squad</button>
+        <input id="squadMax" class="field" type="number" min="2" max="100" value="25" style="margin-bottom:10px" />
+        <textarea id="squadDesc" class="field" maxlength="200" placeholder="Squad description..." style="margin-bottom:12px"></textarea>
+        <button class="btn btn-full" type="submit">Create Squad</button>
       </form>
     </div>
   </div>
 
   <!-- Go Live Sheet -->
-  <div id="streamCreateSheet" class="sheet-backdrop hidden">
+  <div id="liveSheet" class="sheet-backdrop hidden">
     <div class="sheet-panel">
-      <div class="row between" style="margin-bottom:10px">
-        <strong>Start Live Room</strong>
-        <button class="btn btn-ghost" onclick="closeSheet('streamCreateSheet')" type="button">Cancel</button>
+      <div class="row between" style="margin-bottom:12px">
+        <strong>Go Live</strong>
+        <button class="btn btn-sm btn-secondary" onclick="closeEl('liveSheet')" type="button">Cancel</button>
       </div>
-      <form id="streamCreateForm">
-        <input id="streamTitle" class="input" type="text" maxlength="80" placeholder="Stream title (e.g., Bedwars w/ viewers!)" required style="margin-bottom:8px" />
-        <select id="streamGame" class="input" style="margin-bottom:10px">
+      <form id="liveForm">
+        <input id="liveTitle" class="field" type="text" maxlength="80" placeholder="Stream title" required style="margin-bottom:10px" />
+        <select id="liveGame" class="field" style="margin-bottom:12px">
           <option value="Minecraft">Minecraft</option>
           <option value="Roblox">Roblox</option>
           <option value="Valorant">Valorant</option>
           <option value="Mobile">Mobile</option>
           <option value="General">General</option>
         </select>
-        <button class="btn btn-live btn-full" type="submit">Go Live Now</button>
+        <button class="btn btn-full" type="submit">Start Stream Room</button>
       </form>
     </div>
   </div>
 
-  <!-- Stream Viewer Sheet -->
-  <div id="streamViewSheet" class="sheet-backdrop hidden">
-    <div class="sheet-panel" style="max-width:540px">
-      <div id="streamViewBody"></div>
-    </div>
+  <!-- Stream Viewer Subpage -->
+  <div id="streamPage" class="subpage hidden">
+    <header class="appbar">
+      <div class="row" style="min-width:0">
+        <button class="icon-action" onclick="closeEl('streamPage')" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <span class="live-tag">LIVE</span>
+        <span id="streamPageTitle" class="appbar-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></span>
+      </div>
+      <div id="streamPageActions"></div>
+    </header>
+    <div id="streamStageInfo" style="padding:14px;background:var(--surface);border-bottom:1px solid var(--border)"></div>
+    <div id="streamMessages" class="thread-messages"></div>
+    <form id="streamChatForm" class="thread-composer">
+      <input id="streamChatInput" class="field" type="text" maxlength="1000" placeholder="Chat in stream..." style="flex:1;padding:9px 12px" />
+      <button class="btn btn-sm" style="min-height:40px;padding:0 14px" type="submit">Send</button>
+    </form>
   </div>
 
-  <!-- Profile Sheet -->
-  <div id="profileSheet" class="sheet-backdrop hidden">
-    <div class="sheet-panel">
-      <div id="profileBody"></div>
-      <div style="margin-top:12px;text-align:right">
-        <button class="btn btn-ghost" onclick="closeSheet('profileSheet')" type="button">Close</button>
-      </div>
-    </div>
+  <!-- Image Lightbox -->
+  <div id="imgLightbox" class="sheet-backdrop hidden" style="align-items:center;padding:16px" onclick="closeEl('imgLightbox')">
+    <img id="lightboxImg" src="" alt="" style="max-width:100%;max-height:90dvh;border-radius:10px" />
   </div>
 
   <div id="toast" class="toast hidden"></div>
