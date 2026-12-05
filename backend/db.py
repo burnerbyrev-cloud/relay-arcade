@@ -5,7 +5,6 @@ import os
 import sqlite3
 from typing import Any, Iterator
 
-DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
 SQLITE_PATH = os.environ.get("DB_PATH", os.path.join(os.path.dirname(__file__), "social.db"))
 
 
@@ -17,7 +16,6 @@ def is_postgres() -> bool:
 def _adapt_sql(sql: str, postgres: bool) -> str:
     if not postgres:
         return sql
-    # Translate positional '?' placeholders to psycopg '%s'.
     return sql.replace("?", "%s")
 
 
@@ -85,10 +83,20 @@ class Database:
 db = Database()
 
 
+def _ensure_column(conn: Any, table: str, column: str, col_def: str) -> None:
+    if db.postgres:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} {col_def}")
+    else:
+        existing = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+        if column not in existing:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {col_def}")
+
+
 def init_db() -> None:
-    """Create database tables if they do not already exist."""
+    """Create and migrate database tables for Relay Arcade."""
     pk = "SERIAL PRIMARY KEY" if db.postgres else "INTEGER PRIMARY KEY AUTOINCREMENT"
     ts = "TIMESTAMPTZ NOT NULL DEFAULT NOW()" if db.postgres else "TEXT NOT NULL DEFAULT (datetime('now'))"
+    bool_true = "TRUE" if db.postgres else "1"
 
     statements = [
         f"""
@@ -98,6 +106,10 @@ def init_db() -> None:
             display_name TEXT NOT NULL,
             bio TEXT NOT NULL DEFAULT '',
             password_hash TEXT NOT NULL,
+            xp INTEGER NOT NULL DEFAULT 0,
+            tokens INTEGER NOT NULL DEFAULT 100,
+            favorite_games TEXT NOT NULL DEFAULT 'Minecraft,Roblox,Valorant',
+            frame TEXT NOT NULL DEFAULT 'orange',
             created_at {ts}
         )
         """,
@@ -106,6 +118,7 @@ def init_db() -> None:
             id {pk},
             user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             content TEXT NOT NULL,
+            game_tag TEXT NOT NULL DEFAULT 'General',
             created_at {ts}
         )
         """,
@@ -115,6 +128,15 @@ def init_db() -> None:
             post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
             created_at {ts},
             PRIMARY KEY (user_id, post_id)
+        )
+        """,
+        f"""
+        CREATE TABLE IF NOT EXISTS buffs (
+            id {pk},
+            from_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+            amount INTEGER NOT NULL DEFAULT 10,
+            created_at {ts}
         )
         """,
         f"""
@@ -138,7 +160,37 @@ def init_db() -> None:
         CREATE TABLE IF NOT EXISTS chat_messages (
             id {pk},
             user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            room TEXT NOT NULL DEFAULT 'global',
             content TEXT NOT NULL,
+            created_at {ts}
+        )
+        """,
+        f"""
+        CREATE TABLE IF NOT EXISTS squads (
+            id {pk},
+            owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            name TEXT NOT NULL,
+            game_tag TEXT NOT NULL DEFAULT 'Minecraft',
+            description TEXT NOT NULL DEFAULT '',
+            max_members INTEGER NOT NULL DEFAULT 10,
+            created_at {ts}
+        )
+        """,
+        f"""
+        CREATE TABLE IF NOT EXISTS squad_members (
+            squad_id INTEGER NOT NULL REFERENCES squads(id) ON DELETE CASCADE,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            joined_at {ts},
+            PRIMARY KEY (squad_id, user_id)
+        )
+        """,
+        f"""
+        CREATE TABLE IF NOT EXISTS streams (
+            id {pk},
+            host_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            title TEXT NOT NULL,
+            game_tag TEXT NOT NULL DEFAULT 'Minecraft',
+            is_live INTEGER NOT NULL DEFAULT 1,
             created_at {ts}
         )
         """,
@@ -147,3 +199,12 @@ def init_db() -> None:
     with db.connect() as conn:
         for stmt in statements:
             conn.execute(stmt)
+
+        # Safe additive migrations for pre-existing tables in Neon Postgres / SQLite
+        _ensure_column(conn, "users", "xp", "INTEGER NOT NULL DEFAULT 0")
+        _ensure_column(conn, "users", "tokens", "INTEGER NOT NULL DEFAULT 100")
+        _ensure_column(conn, "users", "favorite_games", "TEXT NOT NULL DEFAULT 'Minecraft,Roblox,Valorant'")
+        _ensure_column(conn, "users", "frame", "TEXT NOT NULL DEFAULT 'orange'")
+        _ensure_column(conn, "posts", "game_tag", "TEXT NOT NULL DEFAULT 'General'")
+        _ensure_column(conn, "chat_messages", "room", "TEXT NOT NULL DEFAULT 'global'")
+        _ = bool_true
