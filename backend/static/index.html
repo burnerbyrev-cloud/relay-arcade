@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <title>Relay Arcade</title>
-  <link rel="stylesheet" href="/static/styles.css?v=4" />
+  <link rel="stylesheet" href="/static/styles.css?v=5" />
 </head>
 <body>
   <div id="appRoot" class="app">
@@ -56,6 +56,17 @@
         <span>Waking backend from sleep, retrying...</span>
       </div>
 
+      <div id="liveHostBanner" class="live-host-banner hidden">
+        <div class="row" style="min-width:0">
+          <span class="live-tag">ON AIR</span>
+          <span id="liveHostBannerTitle" style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></span>
+        </div>
+        <div class="row" style="gap:6px">
+          <button class="btn btn-sm btn-secondary" id="liveHostReturnBtn" type="button">Return</button>
+          <button class="btn btn-sm btn-danger" id="liveHostBannerStopBtn" type="button">End</button>
+        </div>
+      </div>
+
       <!-- Top AppBar -->
       <header class="appbar" id="mainAppBar">
         <div class="row" style="min-width:0">
@@ -80,9 +91,9 @@
 
       <!-- Scroll Container -->
       <main id="mainScroll" class="main-scroll">
-        <!-- HOME / FEED / POST / PROFILE / BOOKMARKS / SQUADS / LIVE -->
+        <!-- HOME / FEED / POST / PROFILE / BOOKMARKS / SQUADS / LIVE / GAME HUB -->
         <section id="viewFeedWrap" class="content-grid with-rail">
-          <div>
+          <div style="min-width:0">
             <!-- Home View -->
             <div id="pageHome">
               <div class="subtabs">
@@ -116,7 +127,7 @@
 
             <!-- Live Directory -->
             <div id="pageLive" class="hidden">
-              <div style="padding:12px 14px 4px" class="row between">
+              <div style="padding:12px 14px 6px" class="row between">
                 <strong>Live Streams</strong>
                 <button class="btn btn-sm" id="livePageGoBtn" type="button">Go Live</button>
               </div>
@@ -129,7 +140,18 @@
                 <strong>Squads</strong>
                 <button class="btn btn-sm" id="squadsPageNewBtn" type="button">+ New Squad</button>
               </div>
-              <div id="squadsList" style="padding:0 14px;display:flex;flex-direction:column;gap:10px"></div>
+              <div style="padding:0 14px 6px">
+                <input id="squadSearchInput" class="field" type="search" placeholder="Filter squads by name..." />
+              </div>
+              <div id="squadGameChips" class="chips-row">
+                <button class="chip active" data-squad-game="All" type="button">All</button>
+                <button class="chip" data-squad-game="Minecraft" type="button">Minecraft</button>
+                <button class="chip" data-squad-game="Roblox" type="button">Roblox</button>
+                <button class="chip" data-squad-game="Valorant" type="button">Valorant</button>
+                <button class="chip" data-squad-game="Mobile" type="button">Mobile</button>
+                <button class="chip" data-squad-game="General" type="button">General</button>
+              </div>
+              <div id="squadsList" style="padding:0 14px 14px;display:flex;flex-direction:column;gap:10px"></div>
             </div>
 
             <!-- Squad Detail (/squads/:id) -->
@@ -140,6 +162,9 @@
 
             <!-- Profile Detail (/u/:username) -->
             <div id="pageProfile" class="hidden"></div>
+
+            <!-- Game Hub (/games/:tag) -->
+            <div id="pageGameHub" class="hidden"></div>
 
             <!-- Bookmarks (/bookmarks) -->
             <div id="pageBookmarks" class="hidden">
@@ -159,9 +184,26 @@
               <div id="notifList"></div>
             </div>
 
-            <!-- Stream Viewer (/live/:id) -->
-            <div id="pageStreamDetail" class="hidden" style="display:flex;flex-direction:column;height:calc(100dvh - 54px)">
-              <div id="streamStageInfo" style="padding:14px;background:var(--surface);border-bottom:1px solid var(--border)"></div>
+            <!-- Live Stream Stage + WebRTC Player + Chat (/live/:id) -->
+            <div id="pageStreamDetail" class="hidden stream-detail-shell">
+              <div class="stream-stage-box">
+                <video id="streamStageVideo" class="stream-stage-video" autoplay playsinline muted></video>
+                <div id="streamStagePlaceholder" class="stream-stage-placeholder">
+                  <div class="subtext" id="streamStageStatus">Connecting to broadcast...</div>
+                </div>
+                <div class="stream-overlay-top">
+                  <div class="row" style="gap:6px">
+                    <span class="live-tag">LIVE</span>
+                    <span id="streamModePill" class="game-tag"></span>
+                  </div>
+                  <div class="row" style="gap:6px">
+                    <span id="streamViewerBadge" class="game-tag">0 watching</span>
+                    <button id="streamFsBtn" class="btn btn-sm btn-secondary" type="button">Fullscreen</button>
+                  </div>
+                </div>
+                <button id="streamUnmuteBtn" class="btn btn-sm stream-unmute-btn hidden" type="button">Tap to Unmute</button>
+              </div>
+              <div id="streamStageInfo" style="padding:10px 14px;background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0"></div>
               <div id="streamMessages" class="thread-messages"></div>
               <form id="streamChatForm" class="thread-composer">
                 <input id="streamChatInput" class="field" type="text" maxlength="1000" placeholder="Chat in stream..." style="flex:1;padding:9px 12px" />
@@ -197,9 +239,12 @@
               <button class="subtab active" data-chatbox="messages" type="button">Direct &amp; Squads</button>
               <button class="subtab" data-chatbox="public" type="button">Public Rooms</button>
             </div>
-            <div style="padding:8px 14px;border-bottom:1px solid var(--border)" class="row between">
-              <span class="muted" id="chatInboxHint">DMs, groups &amp; squads</span>
-              <button class="btn btn-sm" id="newChatBtn" type="button">+ New</button>
+            <div style="padding:8px 12px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:8px">
+              <div class="row between">
+                <span class="muted" id="chatInboxHint">DMs, groups &amp; squads</span>
+                <button class="btn btn-sm" id="newChatBtn" type="button">+ New</button>
+              </div>
+              <input id="chatSearchInput" class="field" type="search" placeholder="Filter channels..." style="padding:7px 10px" />
             </div>
             <div id="chatListScroll" class="chat-list-scroll"></div>
           </div>
@@ -227,40 +272,56 @@
               </div>
             </div>
 
+            <div id="pinnedMsgBanner" class="pinned-banner hidden">
+              <div style="min-width:0;flex:1">
+                <span class="muted" style="font-weight:700;color:var(--orange)">PINNED</span>
+                <span id="pinnedMsgText" class="subtext" style="margin-left:6px"></span>
+              </div>
+              <button class="btn btn-sm btn-secondary hidden" id="unpinMsgBtn" type="button">Unpin</button>
+            </div>
+
             <div id="loadOlderWrap" class="hidden" style="padding:8px;text-align:center;border-bottom:1px solid var(--border)">
               <button class="btn btn-sm btn-secondary" id="loadOlderBtn" type="button">Load older messages</button>
             </div>
 
             <div id="threadMessages" class="thread-messages"></div>
-            <button id="jumpLatestBtn" class="btn btn-sm btn-blue jump-latest-btn hidden" type="button">New messages ↓</button>
-            <div id="typingBar" class="typing-bar"></div>
-            <div id="replyPreviewBar" class="reply-preview-bar hidden">
-              <span id="replyPreviewText" class="subtext"></span>
-              <button class="btn btn-sm btn-secondary" id="cancelReplyBtn" type="button">Cancel</button>
-            </div>
 
-            <form id="threadForm" class="thread-composer">
-              <label class="icon-action" title="Send image" style="margin:0">
-                <input id="chatImageInput" type="file" accept="image/*" class="hidden" />
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
-              </label>
-              <input id="threadInput" class="field" type="text" maxlength="1000" placeholder="Message..." style="flex:1;padding:9px 12px" />
-              <button id="threadSendBtn" class="btn btn-sm" style="min-height:40px;padding:0 14px" type="submit">Send</button>
-            </form>
+            <div class="thread-footer-stack">
+              <button id="jumpLatestBtn" class="btn btn-sm btn-blue jump-latest-btn hidden" type="button">New messages ↓</button>
+              <div id="typingBar" class="typing-bar"></div>
+              <div id="replyPreviewBar" class="reply-preview-bar hidden">
+                <span id="replyPreviewText" class="subtext"></span>
+                <button class="btn btn-sm btn-secondary" id="cancelReplyBtn" type="button">Cancel</button>
+              </div>
+
+              <form id="threadForm" class="thread-composer">
+                <label class="icon-action" title="Send image" style="margin:0">
+                  <input id="chatImageInput" type="file" accept="image/*" class="hidden" />
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                </label>
+                <input id="threadInput" class="field" type="text" maxlength="1000" placeholder="Message (or paste image)..." style="flex:1;padding:9px 12px" />
+                <button id="threadSendBtn" class="btn btn-sm" style="min-height:40px;padding:0 14px" type="submit">Send</button>
+              </form>
+            </div>
           </div>
 
-          <!-- Right Channel Info / Members Panel -->
+          <!-- Right Channel Info / Members / Rename Panel -->
           <aside id="chatInfoPanel" class="chat-info-panel hidden">
             <div class="row between" style="margin-bottom:12px">
-              <strong>Channel Members</strong>
+              <strong>Channel Info</strong>
               <button class="btn btn-sm btn-secondary" id="closeInfoPanelBtn" type="button">Close</button>
             </div>
+            <form id="renameChannelForm" class="hidden" style="margin-bottom:12px">
+              <input id="renameChannelInput" class="field" type="text" maxlength="48" placeholder="Channel name..." style="margin-bottom:6px;padding:8px 10px" />
+              <button class="btn btn-sm btn-secondary btn-full" type="submit">Rename Channel</button>
+            </form>
             <div id="channelInviteWrap" class="hidden" style="margin-bottom:12px">
               <form id="inviteMemberForm" class="row">
                 <input id="inviteMemberInput" class="field" type="text" placeholder="Add @username..." style="flex:1;padding:8px 10px" />
                 <button class="btn btn-sm" type="submit">Add</button>
               </form>
             </div>
+            <div class="muted" style="margin-bottom:6px">MEMBERS</div>
             <div id="channelMembersList" style="flex:1"></div>
             <div id="leaveChannelWrap" class="hidden" style="margin-top:14px">
               <button class="btn btn-sm btn-danger btn-full" id="leaveChannelBtn" type="button">Leave Channel</button>
@@ -368,7 +429,11 @@
           <option value="Mobile">Mobile</option>
           <option value="Clips">Clips</option>
         </select>
-        <textarea id="postContent" class="field" maxlength="500" placeholder="Share something..." style="margin-bottom:10px"></textarea>
+        <textarea id="postContent" class="field" maxlength="500" placeholder="Share something (you can also paste an image)..." style="margin-bottom:10px"></textarea>
+        <div id="postImagePreviewWrap" class="hidden" style="margin-bottom:10px;position:relative">
+          <img id="postImagePreviewImg" src="" alt="" style="max-height:180px;border-radius:8px;display:block;max-width:100%" />
+          <button id="removePostImgBtn" class="btn btn-sm btn-danger" type="button" style="margin-top:6px">Remove Image</button>
+        </div>
         <div class="row between" style="margin-bottom:12px">
           <label class="btn btn-sm btn-secondary" style="margin:0">
             <input id="postImageInput" type="file" accept="image/*" class="hidden" />
@@ -377,6 +442,56 @@
           <span id="postImageStatus" class="muted"></span>
         </div>
         <button id="postSubmitBtn" class="btn btn-full" type="submit">Post</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Edit Post Sheet -->
+  <div id="editPostSheet" class="sheet-backdrop hidden">
+    <div class="sheet-panel">
+      <div class="row between" style="margin-bottom:12px">
+        <strong>Edit Post</strong>
+        <button class="btn btn-sm btn-secondary" data-close="editPostSheet" type="button">Cancel</button>
+      </div>
+      <form id="editPostForm">
+        <select id="editPostGameTag" class="field" style="margin-bottom:10px">
+          <option value="General">General</option>
+          <option value="Minecraft">Minecraft</option>
+          <option value="Roblox">Roblox</option>
+          <option value="Valorant">Valorant</option>
+          <option value="Mobile">Mobile</option>
+          <option value="Clips">Clips</option>
+        </select>
+        <textarea id="editPostContent" class="field" maxlength="500" required style="margin-bottom:12px"></textarea>
+        <button id="editPostSubmitBtn" class="btn btn-full" type="submit">Save Changes</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Edit Message Sheet -->
+  <div id="editMsgSheet" class="sheet-backdrop hidden">
+    <div class="sheet-panel">
+      <div class="row between" style="margin-bottom:12px">
+        <strong>Edit Message</strong>
+        <button class="btn btn-sm btn-secondary" data-close="editMsgSheet" type="button">Cancel</button>
+      </div>
+      <form id="editMsgForm">
+        <input id="editMsgInput" class="field" type="text" maxlength="1000" required style="margin-bottom:12px" />
+        <button id="editMsgSubmitBtn" class="btn btn-full" type="submit">Update Message</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Report Sheet -->
+  <div id="reportSheet" class="sheet-backdrop hidden">
+    <div class="sheet-panel">
+      <div class="row between" style="margin-bottom:12px">
+        <strong>Report Content</strong>
+        <button class="btn btn-sm btn-secondary" data-close="reportSheet" type="button">Cancel</button>
+      </div>
+      <form id="reportForm">
+        <textarea id="reportReason" class="field" maxlength="300" placeholder="Reason for report..." required style="margin-bottom:12px"></textarea>
+        <button id="reportSubmitBtn" class="btn btn-full btn-danger" type="submit">Submit Report</button>
       </form>
     </div>
   </div>
@@ -451,23 +566,39 @@
     </div>
   </div>
 
-  <!-- Go Live Sheet -->
+  <!-- Go Live Sheet (Real WebRTC Screen / Camera / Voice Capture) -->
   <div id="liveSheet" class="sheet-backdrop hidden">
     <div class="sheet-panel">
       <div class="row between" style="margin-bottom:12px">
-        <strong>Go Live</strong>
-        <button class="btn btn-sm btn-secondary" data-close="liveSheet" type="button">Cancel</button>
+        <strong>Go Live (WebRTC)</strong>
+        <button class="btn btn-sm btn-secondary" id="liveCancelBtn" type="button">Cancel</button>
       </div>
       <form id="liveForm">
         <input id="liveTitle" class="field" type="text" maxlength="80" placeholder="Stream title" required style="margin-bottom:10px" />
-        <select id="liveGame" class="field" style="margin-bottom:12px">
+        <select id="liveGame" class="field" style="margin-bottom:10px">
           <option value="General">General</option>
           <option value="Minecraft">Minecraft</option>
           <option value="Roblox">Roblox</option>
           <option value="Valorant">Valorant</option>
           <option value="Mobile">Mobile</option>
         </select>
-        <button id="liveSubmitBtn" class="btn btn-full" type="submit">Start Live Room</button>
+        <div class="muted" style="margin-bottom:6px">BROADCAST SOURCE</div>
+        <div class="row" style="gap:6px;margin-bottom:10px;flex-wrap:wrap">
+          <button type="button" class="chip active" data-live-mode="screen">Screen Share</button>
+          <button type="button" class="chip" data-live-mode="camera">Camera + Mic</button>
+          <button type="button" class="chip" data-live-mode="audio">Voice Stage</button>
+        </div>
+        <div id="screenUnsupportedHint" class="muted hidden" style="margin-bottom:8px;color:var(--orange)">Screen capture is not supported in this browser — switch to Camera + Mic or Voice Stage.</div>
+        <label class="row muted" style="margin-bottom:10px;cursor:pointer">
+          <input id="liveIncludeMic" type="checkbox" checked />
+          <span>Include microphone audio</span>
+        </label>
+        <video id="livePreviewVideo" class="stream-preview hidden" muted autoplay playsinline></video>
+        <div class="row" style="margin-bottom:12px">
+          <button id="liveCaptureBtn" class="btn btn-blue" style="flex:1" type="button">Capture Source</button>
+          <span id="liveCaptureStatus" class="muted">No source captured</span>
+        </div>
+        <button id="liveSubmitBtn" class="btn btn-full" type="submit" disabled>Start Broadcast</button>
       </form>
     </div>
   </div>
@@ -478,6 +609,6 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="/static/app.js?v=4"></script>
+  <script src="/static/app.js?v=5"></script>
 </body>
 </html>

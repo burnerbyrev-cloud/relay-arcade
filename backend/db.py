@@ -150,6 +150,7 @@ def init_db() -> None:
             display_name TEXT NOT NULL,
             bio TEXT NOT NULL DEFAULT '',
             avatar_url TEXT NOT NULL DEFAULT '',
+            status_text TEXT NOT NULL DEFAULT '',
             password_hash TEXT NOT NULL,
             xp INTEGER NOT NULL DEFAULT 0,
             favorite_games TEXT NOT NULL DEFAULT '',
@@ -244,6 +245,8 @@ def init_db() -> None:
             host_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             title TEXT NOT NULL,
             game_tag TEXT NOT NULL DEFAULT 'General',
+            mode TEXT NOT NULL DEFAULT 'camera',
+            thumbnail_url TEXT NOT NULL DEFAULT '',
             is_live INTEGER NOT NULL DEFAULT 1,
             created_at {ts}
         )
@@ -256,6 +259,7 @@ def init_db() -> None:
             game_tag TEXT NOT NULL DEFAULT 'General',
             dm_key TEXT UNIQUE,
             squad_id INTEGER REFERENCES squads(id) ON DELETE CASCADE,
+            pinned_message_id INTEGER,
             created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
             created_at {ts}
         )
@@ -282,6 +286,15 @@ def init_db() -> None:
         )
         """,
         f"""
+        CREATE TABLE IF NOT EXISTS message_reactions (
+            message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            emoji TEXT NOT NULL,
+            created_at {ts},
+            PRIMARY KEY (message_id, user_id, emoji)
+        )
+        """,
+        f"""
         CREATE TABLE IF NOT EXISTS notifications (
             id {pk},
             user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -304,6 +317,7 @@ def init_db() -> None:
         "CREATE INDEX IF NOT EXISTS idx_convs_squad ON conversations(squad_id)",
         "CREATE INDEX IF NOT EXISTS idx_streams_live ON streams(is_live, id DESC)",
         "CREATE INDEX IF NOT EXISTS idx_messages_conv_id ON messages(conversation_id, id DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_msg_reactions_msg ON message_reactions(message_id)",
         "CREATE INDEX IF NOT EXISTS idx_notif_user_unread ON notifications(user_id, is_read, id DESC)",
     ]
 
@@ -312,12 +326,16 @@ def init_db() -> None:
             conn.execute(stmt)
 
         _ensure_column(conn, "users", "avatar_url", "TEXT NOT NULL DEFAULT ''")
+        _ensure_column(conn, "users", "status_text", "TEXT NOT NULL DEFAULT ''")
         _ensure_column(conn, "users", "xp", "INTEGER NOT NULL DEFAULT 0")
         _ensure_column(conn, "users", "favorite_games", "TEXT NOT NULL DEFAULT ''")
         _ensure_column(conn, "posts", "image_url", "TEXT NOT NULL DEFAULT ''")
         _ensure_column(conn, "posts", "game_tag", "TEXT NOT NULL DEFAULT 'General'")
         _ensure_column(conn, "posts", "edited_at", "TEXT NOT NULL DEFAULT ''")
         _ensure_column(conn, "squads", "lobby_info", "TEXT NOT NULL DEFAULT ''")
+        _ensure_column(conn, "streams", "mode", "TEXT NOT NULL DEFAULT 'camera'")
+        _ensure_column(conn, "streams", "thumbnail_url", "TEXT NOT NULL DEFAULT ''")
+        _ensure_column(conn, "conversations", "pinned_message_id", "INTEGER")
         _ensure_column(conn, "messages", "reply_to_id", "INTEGER REFERENCES messages(id) ON DELETE SET NULL")
         _ensure_column(conn, "messages", "edited_at", "TEXT NOT NULL DEFAULT ''")
 

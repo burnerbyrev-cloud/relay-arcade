@@ -194,6 +194,18 @@ a {
   display: flex;
   flex-direction: column;
 }
+.main-scroll.chat-mode #viewFeedWrap {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  width: 100%;
+}
+.main-scroll.chat-mode #viewFeedWrap > div {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
 
 .content-grid {
   max-width: 1040px;
@@ -369,6 +381,103 @@ textarea.field { min-height: 92px; resize: vertical; }
   flex-direction: column;
   justify-content: space-between;
   border-bottom: 1px solid var(--border);
+  position: relative;
+  overflow: hidden;
+  background-size: cover;
+  background-position: center;
+}
+.stream-cover::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(16, 17, 25, 0.55) 0%, rgba(16, 17, 25, 0.78) 100%);
+  pointer-events: none;
+}
+.stream-cover > * { position: relative; z-index: 1; }
+
+.live-host-banner {
+  background: #2b1822;
+  border-bottom: 1px solid var(--red);
+  padding: 7px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.stream-detail-shell {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+.stream-stage-box {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 44dvh;
+  background: #0d0d14;
+  border-bottom: 1px solid var(--border);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.stream-stage-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.stream-stage-placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(13, 13, 20, 0.85);
+  pointer-events: none;
+}
+
+.stream-overlay-top {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+.stream-overlay-top button { pointer-events: auto; }
+
+.stream-unmute-btn {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  z-index: 5;
+}
+
+.stream-preview {
+  width: 100%;
+  max-height: 180px;
+  border-radius: 8px;
+  background: #0d0d14;
+  object-fit: contain;
+  margin-bottom: 10px;
+}
+
+.status-pill {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: rgba(44, 171, 211, 0.14);
+  border: 1px solid rgba(44, 171, 211, 0.35);
+  color: var(--blue);
+  font-size: 0.78rem;
+  font-weight: 600;
 }
 .live-tag {
   display: inline-flex;
@@ -649,6 +758,64 @@ textarea.field { min-height: 92px; resize: vertical; }
   cursor: pointer;
 }
 
+.pinned-banner {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 7px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.msg-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.react-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+.react-pill.active {
+  border-color: var(--orange);
+  background: rgba(255, 105, 72, 0.18);
+  color: #fff;
+}
+
+.react-picker {
+  display: inline-flex;
+  gap: 4px;
+  background: var(--appbar);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  padding: 3px 6px;
+  margin-top: 4px;
+}
+.react-picker button {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 1px 4px;
+  font-size: 0.92rem;
+}
+
+.thread-footer-stack {
+  position: relative;
+  flex-shrink: 0;
+}
+
 .typing-bar {
   padding: 4px 14px;
   font-size: 0.78rem;
@@ -668,7 +835,7 @@ textarea.field { min-height: 92px; resize: vertical; }
 
 .jump-latest-btn {
   position: absolute;
-  bottom: 72px;
+  bottom: calc(100% + 8px);
   right: 16px;
   z-index: 10;
 }
