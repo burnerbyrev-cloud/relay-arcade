@@ -2,614 +2,204 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Relay Arcade</title>
-  <style>
-    :root {
-      --bg: #0b0f17;
-      --card: #131a26;
-      --border: #232d3f;
-      --text: #e6edf7;
-      --muted: #8b9bb4;
-      --accent: #3b82f6;
-      --accent-hover: #2563eb;
-      --danger: #ef4444;
-      --ok: #22c55e;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.5;
-    }
-    header {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background: rgba(11, 15, 23, 0.92);
-      backdrop-filter: blur(8px);
-      border-bottom: 1px solid var(--border);
-      padding: 12px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-    .brand { font-weight: 700; font-size: 1.15rem; letter-spacing: 0.3px; }
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 0.8rem;
-      padding: 4px 10px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      color: var(--muted);
-    }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
-    .dot.live { background: var(--ok); }
-    .container {
-      max-width: 720px;
-      margin: 0 auto;
-      padding: 16px;
-    }
-    .tabs {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 16px;
-    }
-    .tab-btn {
-      flex: 1;
-      padding: 10px 14px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--card);
-      color: var(--muted);
-      cursor: pointer;
-      font-weight: 600;
-    }
-    .tab-btn.active {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #fff;
-    }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px;
-      margin-bottom: 12px;
-    }
-    input, textarea {
-      width: 100%;
-      padding: 10px 12px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: #0d131e;
-      color: var(--text);
-      font: inherit;
-      margin-bottom: 8px;
-    }
-    textarea { resize: vertical; min-height: 76px; }
-    button {
-      padding: 8px 14px;
-      border-radius: 8px;
-      border: 1px solid transparent;
-      background: var(--accent);
-      color: #fff;
-      font-weight: 600;
-      cursor: pointer;
-      font: inherit;
-    }
-    button:hover { background: var(--accent-hover); }
-    button.ghost {
-      background: transparent;
-      border-color: var(--border);
-      color: var(--muted);
-    }
-    button.ghost:hover { color: var(--text); border-color: var(--muted); }
-    button.danger { background: transparent; border-color: #4b1d24; color: #f87171; }
-    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-    .between { justify-content: space-between; }
-    .muted { color: var(--muted); font-size: 0.85rem; }
-    .post-author { font-weight: 700; cursor: pointer; color: var(--text); }
-    .post-author:hover { text-decoration: underline; }
-    .post-content { margin: 8px 0 12px; white-space: pre-wrap; word-break: break-word; }
-    .comments-box {
-      margin-top: 10px;
-      padding-top: 10px;
-      border-top: 1px solid var(--border);
-    }
-    .comment-item { padding: 6px 0; border-bottom: 1px solid #1b2434; font-size: 0.9rem; }
-    .chat-log {
-      height: 360px;
-      overflow-y: auto;
-      background: #0d131e;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px;
-      margin-bottom: 10px;
-    }
-    .chat-msg { margin-bottom: 8px; word-break: break-word; }
-    .hidden { display: none !important; }
-    .banner {
-      padding: 10px 12px;
-      border-radius: 8px;
-      background: #1f2937;
-      border: 1px solid #374151;
-      margin-bottom: 12px;
-      font-size: 0.9rem;
-    }
-    dialog {
-      background: var(--card);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      max-width: 440px;
-      width: calc(100% - 32px);
-      padding: 18px;
-    }
-    dialog::backdrop { background: rgba(0, 0, 0, 0.7); }
-  </style>
+  <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
-  <header>
-    <div class="row">
-      <span class="brand">Relay Arcade</span>
-      <span class="pill"><span id="wsDot" class="dot"></span><span id="onlineText">0 online</span></span>
-    </div>
-    <div class="row" id="headerAuth"></div>
-  </header>
-
-  <main class="container">
-    <div id="statusBanner" class="banner hidden"></div>
-
-    <section id="authCard" class="card hidden">
-      <div class="tabs">
-        <button id="modeLoginBtn" class="tab-btn active" type="button">Log In</button>
-        <button id="modeRegBtn" class="tab-btn" type="button">Create Account</button>
+  <div class="app-shell">
+    <!-- Desktop Left Navigation Rail -->
+    <aside class="left-rail">
+      <div class="brand-row">
+        <span class="brand-mark">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
+          </svg>
+        </span>
+        <span>Relay Arcade</span>
       </div>
-      <form id="authForm">
-        <input id="authUsername" type="text" placeholder="Username (3-24 letters/numbers/_)" required />
-        <input id="authPassword" type="password" placeholder="Password (min 6 chars)" required />
-        <div id="regExtras" class="hidden">
-          <input id="authDisplayName" type="text" placeholder="Display name (optional)" />
-          <input id="authBio" type="text" placeholder="Short bio (optional)" />
-        </div>
-        <div class="row between">
-          <button type="submit" id="authSubmitBtn">Log In</button>
-          <button type="button" class="ghost" id="closeAuthBtn">Continue as Guest</button>
-        </div>
-      </form>
-    </section>
 
-    <div class="tabs">
-      <button id="tabFeed" class="tab-btn active" type="button">Feed</button>
-      <button id="tabChat" class="tab-btn" type="button">Live Chat</button>
-    </div>
+      <nav class="rail-nav">
+        <button class="nav-item active" data-view="feed" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-10.5z"/></svg>
+          <span>Home Feed</span>
+        </button>
+        <button class="nav-item" data-view="explore" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+          <span>Explore</span>
+        </button>
+        <button class="nav-item" data-view="lounge" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/></svg>
+          <span>Live Lounge</span>
+        </button>
+        <button class="nav-item" id="railProfileBtn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+          <span>Profile</span>
+        </button>
+      </nav>
 
-    <section id="feedView">
-      <form id="postForm" class="card hidden">
-        <textarea id="postContent" maxlength="500" placeholder="Share an update..."></textarea>
-        <div class="row between">
-          <span class="muted">Live updates broadcast over WebSocket</span>
-          <button type="submit">Post</button>
+      <button class="btn btn-full" id="railComposeBtn" type="button">+ New Post</button>
+
+      <div class="rail-footer" id="railUserCard"></div>
+    </aside>
+
+    <!-- Center Stage -->
+    <main class="center-stage">
+      <header class="top-bar">
+        <div class="row">
+          <span class="brand-mark mobile-only">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
+            </svg>
+          </span>
+          <div class="segmented">
+            <button class="seg-btn active" data-sort="latest" type="button">Latest</button>
+            <button class="seg-btn" data-sort="top" type="button">Popular</button>
+          </div>
         </div>
-      </form>
-      <div id="postsList"></div>
-    </section>
 
-    <section id="chatView" class="hidden">
-      <div class="card">
-        <div id="chatLog" class="chat-log"></div>
-        <form id="chatForm" class="row">
-          <input id="chatInput" type="text" maxlength="500" placeholder="Type a live message..." style="margin-bottom:0;flex:1" />
-          <button type="submit">Send</button>
+        <div class="row">
+          <span class="status-pill">
+            <span id="wsDot" class="dot"></span>
+            <span id="onlineText">0 live</span>
+          </span>
+          <span class="mobile-only" id="mobileAuthSlot"></span>
+        </div>
+      </header>
+
+      <!-- Feed View -->
+      <section id="feedView">
+        <form id="inlineComposer" class="composer-box hidden">
+          <div id="composerAvatar" class="avatar"></div>
+          <div style="flex:1;min-width:0">
+            <textarea id="inlinePostText" maxlength="500" placeholder="What's happening in Relay Arcade?"></textarea>
+            <div class="row between">
+              <span class="muted" id="inlineCharCount">0 / 500</span>
+              <button class="btn" type="submit">Post</button>
+            </div>
+          </div>
+        </form>
+        <div id="postsList"></div>
+      </section>
+
+      <!-- Explore / Search View -->
+      <section id="exploreView" class="hidden">
+        <div style="padding:14px 16px;border-bottom:1px solid var(--border)">
+          <input id="exploreSearchInput" class="input" type="search" placeholder="Filter posts or look up @username..." />
+          <div id="exploreUserJump" class="muted" style="margin-top:6px"></div>
+        </div>
+        <div id="explorePostsList"></div>
+      </section>
+
+      <!-- Mobile / Focused Live Lounge View -->
+      <section id="loungeView" class="hidden">
+        <div class="widget-card mobile-chat-card">
+          <h3 class="widget-title">
+            <span>Live Lounge</span>
+            <span class="muted">Real-time WebSocket</span>
+          </h3>
+          <div id="mobileChatStream" class="chat-stream"></div>
+          <form id="mobileChatForm" class="row">
+            <input id="mobileChatInput" class="input" type="text" maxlength="500" placeholder="Send a live message..." />
+            <button class="btn" type="submit">Send</button>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <!-- Desktop Right Rail -->
+    <aside class="right-rail">
+      <div class="widget-card">
+        <input id="railSearchInput" class="input" type="search" placeholder="Search posts or @handle..." />
+        <div class="muted" id="railSearchHint">Press Enter on @handle to open profile</div>
+      </div>
+
+      <div class="widget-card" style="flex:1;display:flex;flex-direction:column;min-height:0">
+        <h3 class="widget-title">
+          <span>Live Lounge</span>
+          <span class="muted" id="wsStateLabel">Connecting...</span>
+        </h3>
+        <div id="railChatStream" class="chat-stream" style="flex:1;height:auto"></div>
+        <form id="railChatForm" class="row">
+          <input id="railChatInput" class="input" type="text" maxlength="500" placeholder="Message..." />
+          <button class="btn" type="submit">Send</button>
         </form>
       </div>
-    </section>
-  </main>
+    </aside>
+  </div>
 
-  <dialog id="profileDialog">
-    <div id="profileBody"></div>
-    <div style="margin-top:12px;text-align:right">
-      <button type="button" class="ghost" onclick="document.getElementById('profileDialog').close()">Close</button>
+  <!-- Mobile Bottom Navigation -->
+  <nav class="bottom-nav">
+    <button class="bnav-btn active" data-view="feed" type="button" aria-label="Home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-10.5z"/></svg>
+    </button>
+    <button class="bnav-btn" data-view="explore" type="button" aria-label="Explore">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+    </button>
+    <button class="bnav-fab" id="mobileComposeBtn" type="button" aria-label="New Post">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <button class="bnav-btn" data-view="lounge" type="button" aria-label="Live Lounge">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/></svg>
+    </button>
+    <button class="bnav-btn" id="mobileProfileBtn" type="button" aria-label="Profile">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+    </button>
+  </nav>
+
+  <!-- Auth Bottom Sheet -->
+  <div id="authSheet" class="sheet-backdrop hidden">
+    <div class="sheet-panel">
+      <div class="sheet-handle"></div>
+      <div class="row between" style="margin-bottom:12px">
+        <div class="segmented">
+          <button id="modeLoginBtn" class="seg-btn active" type="button">Log In</button>
+          <button id="modeRegBtn" class="seg-btn" type="button">Sign Up</button>
+        </div>
+        <button class="btn btn-ghost" id="closeAuthBtn" type="button">Close</button>
+      </div>
+      <form id="authForm">
+        <input id="authUsername" class="input" type="text" placeholder="Username (3-24 chars)" required style="margin-bottom:8px" />
+        <input id="authPassword" class="input" type="password" placeholder="Password (min 6 chars)" required style="margin-bottom:8px" />
+        <div id="regExtras" class="hidden">
+          <input id="authDisplayName" class="input" type="text" placeholder="Display name (optional)" style="margin-bottom:8px" />
+          <input id="authBio" class="input" type="text" placeholder="Bio (optional)" style="margin-bottom:8px" />
+        </div>
+        <button id="authSubmitBtn" class="btn btn-full" type="submit">Log In</button>
+      </form>
     </div>
-  </dialog>
+  </div>
 
-  <script>
-    const state = {
-      token: localStorage.getItem("relay_arcade_token") || "",
-      user: null,
-      authMode: "login",
-      posts: [],
-      openComments: {},
-      ws: null,
-      wsBackoff: 1000,
-      pingTimer: null,
-    };
+  <!-- Compose Bottom Sheet -->
+  <div id="composeSheet" class="sheet-backdrop hidden">
+    <div class="sheet-panel">
+      <div class="sheet-handle"></div>
+      <div class="row between" style="margin-bottom:10px">
+        <strong>New Post</strong>
+        <button class="btn btn-ghost" id="closeComposeBtn" type="button">Cancel</button>
+      </div>
+      <form id="sheetComposeForm">
+        <textarea id="sheetPostText" maxlength="500" placeholder="Share something..." style="margin-bottom:10px"></textarea>
+        <div class="row between">
+          <span class="muted" id="sheetCharCount">0 / 500</span>
+          <button class="btn" type="submit">Publish</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
-    function esc(str) {
-      return String(str ?? "").replace(/[&<>"']/g, (c) => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-      }[c]));
-    }
+  <!-- Profile Bottom Sheet -->
+  <div id="profileSheet" class="sheet-backdrop hidden">
+    <div class="sheet-panel">
+      <div class="sheet-handle"></div>
+      <div id="profileBody"></div>
+      <div style="margin-top:14px;text-align:right">
+        <button class="btn btn-ghost" id="closeProfileBtn" type="button">Close</button>
+      </div>
+    </div>
+  </div>
 
-    function showBanner(msg, timeoutMs = 4000) {
-      const el = document.getElementById("statusBanner");
-      el.textContent = msg;
-      el.classList.remove("hidden");
-      if (timeoutMs) setTimeout(() => el.classList.add("hidden"), timeoutMs);
-    }
-
-    async function api(path, opts = {}) {
-      const headers = Object.assign({ "Content-Type": "application/json" }, opts.headers || {});
-      if (state.token) headers["Authorization"] = `Bearer ${state.token}`;
-      const res = await fetch(path, Object.assign({}, opts, { headers }));
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        if (res.status === 503 && data.waking) {
-          showBanner("Backend is waking up from sleep, please retry in a few seconds...", 6000);
-        }
-        throw new Error(data.detail || data.error || `HTTP ${res.status}`);
-      }
-      return data;
-    }
-
-    function renderHeader() {
-      const box = document.getElementById("headerAuth");
-      const postForm = document.getElementById("postForm");
-      if (state.user) {
-        box.innerHTML = `<span class="muted">@${esc(state.user.username)}</span>
-          <button type="button" class="ghost" onclick="openProfile('${esc(state.user.username)}')">Profile</button>
-          <button type="button" class="ghost" onclick="logout()">Log Out</button>`;
-        postForm.classList.remove("hidden");
-        document.getElementById("authCard").classList.add("hidden");
-      } else {
-        box.innerHTML = `<button type="button" onclick="openAuth()">Sign In</button>`;
-        postForm.classList.add("hidden");
-      }
-    }
-
-    function openAuth() {
-      document.getElementById("authCard").classList.remove("hidden");
-    }
-
-    function logout() {
-      state.token = "";
-      state.user = null;
-      localStorage.removeItem("relay_arcade_token");
-      renderHeader();
-      connectWS();
-      loadFeed();
-    }
-
-    function renderPosts() {
-      const list = document.getElementById("postsList");
-      if (!state.posts.length) {
-        list.innerHTML = `<div class="card muted">No posts yet. Be the first to post!</div>`;
-        return;
-      }
-      list.innerHTML = state.posts.map((p) => {
-        const isOwner = state.user && state.user.id === p.author.id;
-        const commentsHtml = state.openComments[p.id] ? renderCommentsSection(p.id, state.openComments[p.id]) : "";
-        return `
-          <article class="card" id="post-${p.id}">
-            <div class="row between">
-              <div>
-                <span class="post-author" onclick="openProfile('${esc(p.author.username)}')">${esc(p.author.display_name)}</span>
-                <span class="muted">@${esc(p.author.username)}</span>
-              </div>
-              <span class="muted">${esc(p.created_at.slice(0, 19).replace("T", " "))}</span>
-            </div>
-            <div class="post-content">${esc(p.content)}</div>
-            <div class="row between">
-              <div class="row">
-                <button type="button" class="ghost" onclick="toggleLike(${p.id})">
-                  ${p.liked_by_me ? "♥" : "♡"} <span id="likes-${p.id}">${p.like_count}</span>
-                </button>
-                <button type="button" class="ghost" onclick="toggleComments(${p.id})">
-                  💬 <span id="ccount-${p.id}">${p.comment_count}</span>
-                </button>
-              </div>
-              ${isOwner ? `<button type="button" class="danger" onclick="deletePost(${p.id})">Delete</button>` : ""}
-            </div>
-            ${commentsHtml}
-          </article>`;
-      }).join("");
-    }
-
-    function renderCommentsSection(postId, comments) {
-      const items = comments.length
-        ? comments.map((c) => `<div class="comment-item"><strong>@${esc(c.author.username)}</strong>: ${esc(c.content)}</div>`).join("")
-        : `<div class="muted">No comments yet.</div>`;
-      const form = state.user
-        ? `<form class="row" style="margin-top:8px" onsubmit="submitComment(event, ${postId})">
-             <input id="cinput-${postId}" type="text" maxlength="300" placeholder="Write a comment..." style="margin-bottom:0;flex:1" required />
-             <button type="submit">Reply</button>
-           </form>`
-        : `<div class="muted" style="margin-top:6px">Sign in to comment.</div>`;
-      return `<div class="comments-box">${items}${form}</div>`;
-    }
-
-    async function loadFeed() {
-      try {
-        const data = await api("/api/posts");
-        state.posts = data.posts;
-        renderPosts();
-      } catch (err) {
-        showBanner(err.message);
-      }
-    }
-
-    async function toggleLike(postId) {
-      if (!state.user) return openAuth();
-      try {
-        const res = await api(`/api/posts/${postId}/like`, { method: "POST" });
-        const post = state.posts.find((p) => p.id === postId);
-        if (post) {
-          post.liked_by_me = res.liked;
-          post.like_count = res.like_count;
-          renderPosts();
-        }
-      } catch (err) {
-        showBanner(err.message);
-      }
-    }
-
-    async function toggleComments(postId) {
-      if (state.openComments[postId]) {
-        delete state.openComments[postId];
-        renderPosts();
-        return;
-      }
-      try {
-        const res = await api(`/api/posts/${postId}/comments`);
-        state.openComments[postId] = res.comments;
-        renderPosts();
-      } catch (err) {
-        showBanner(err.message);
-      }
-    }
-
-    async function submitComment(e, postId) {
-      e.preventDefault();
-      const input = document.getElementById(`cinput-${postId}`);
-      const content = input.value.trim();
-      if (!content) return;
-      try {
-        await api(`/api/posts/${postId}/comments`, {
-          method: "POST",
-          body: JSON.stringify({ content }),
-        });
-        input.value = "";
-      } catch (err) {
-        showBanner(err.message);
-      }
-    }
-
-    async function deletePost(postId) {
-      try {
-        await api(`/api/posts/${postId}`, { method: "DELETE" });
-        state.posts = state.posts.filter((p) => p.id !== postId);
-        renderPosts();
-      } catch (err) {
-        showBanner(err.message);
-      }
-    }
-
-    async function openProfile(username) {
-      try {
-        const { profile } = await api(`/api/users/${encodeURIComponent(username)}`);
-        const canFollow = state.user && state.user.id !== profile.id;
-        document.getElementById("profileBody").innerHTML = `
-          <h3 style="margin:0 0 4px">${esc(profile.display_name)}</h3>
-          <div class="muted">@${esc(profile.username)}</div>
-          <p>${esc(profile.bio || "No bio yet.")}</p>
-          <div class="row muted" style="margin-bottom:12px">
-            <span><strong>${profile.posts_count}</strong> posts</span>
-            <span><strong id="profFollowers">${profile.followers_count}</strong> followers</span>
-            <span><strong>${profile.following_count}</strong> following</span>
-          </div>
-          ${canFollow ? `<button id="followBtn" type="button" onclick="toggleFollow('${esc(profile.username)}')">${profile.is_following ? "Unfollow" : "Follow"}</button>` : ""}
-        `;
-        document.getElementById("profileDialog").showModal();
-      } catch (err) {
-        showBanner(err.message);
-      }
-    }
-
-    async function toggleFollow(username) {
-      try {
-        const res = await api(`/api/users/${encodeURIComponent(username)}/follow`, { method: "POST" });
-        document.getElementById("profFollowers").textContent = res.followers_count;
-        document.getElementById("followBtn").textContent = res.following ? "Unfollow" : "Follow";
-      } catch (err) {
-        showBanner(err.message);
-      }
-    }
-
-    function appendChat(msg) {
-      const log = document.getElementById("chatLog");
-      const div = document.createElement("div");
-      div.className = "chat-msg";
-      div.innerHTML = `<strong>@${esc(msg.author.username)}</strong>: ${esc(msg.content)}`;
-      log.appendChild(div);
-      log.scrollTop = log.scrollHeight;
-    }
-
-    async function loadChat() {
-      try {
-        const data = await api("/api/chat");
-        document.getElementById("chatLog").innerHTML = "";
-        data.messages.forEach(appendChat);
-      } catch (err) {
-        showBanner(err.message);
-      }
-    }
-
-    function connectWS() {
-      if (state.pingTimer) clearInterval(state.pingTimer);
-      if (state.ws) {
-        state.ws.onclose = null;
-        state.ws.close();
-      }
-      const proto = location.protocol === "https:" ? "wss:" : "ws:";
-      const qs = state.token ? `?token=${encodeURIComponent(state.token)}` : "";
-      const ws = new WebSocket(`${proto}//${location.host}/ws${qs}`);
-      state.ws = ws;
-
-      ws.onopen = () => {
-        state.wsBackoff = 1000;
-        document.getElementById("wsDot").classList.add("live");
-        state.pingTimer = setInterval(() => {
-          if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "ping" }));
-        }, 25000);
-      };
-
-      ws.onmessage = (ev) => {
-        const msg = JSON.parse(ev.data);
-        if (msg.type === "presence") {
-          document.getElementById("onlineText").textContent = `${msg.data.online} online`;
-        } else if (msg.type === "new_post") {
-          if (!state.posts.some((p) => p.id === msg.data.id)) {
-            state.posts.unshift(msg.data);
-            renderPosts();
-          }
-        } else if (msg.type === "post_deleted") {
-          state.posts = state.posts.filter((p) => p.id !== msg.data.post_id);
-          renderPosts();
-        } else if (msg.type === "post_liked") {
-          const p = state.posts.find((x) => x.id === msg.data.post_id);
-          if (p) {
-            p.like_count = msg.data.like_count;
-            const el = document.getElementById(`likes-${p.id}`);
-            if (el) el.textContent = p.like_count;
-          }
-        } else if (msg.type === "new_comment") {
-          const p = state.posts.find((x) => x.id === msg.data.post_id);
-          if (p) p.comment_count = msg.data.comment_count;
-          if (state.openComments[msg.data.post_id]) {
-            state.openComments[msg.data.post_id].push(msg.data.comment);
-            renderPosts();
-          } else {
-            const el = document.getElementById(`ccount-${msg.data.post_id}`);
-            if (el) el.textContent = msg.data.comment_count;
-          }
-        } else if (msg.type === "chat_message") {
-          appendChat(msg.data);
-        } else if (msg.type === "error") {
-          showBanner(msg.data.message);
-        }
-      };
-
-      ws.onclose = () => {
-        document.getElementById("wsDot").classList.remove("live");
-        if (state.pingTimer) clearInterval(state.pingTimer);
-        setTimeout(connectWS, state.wsBackoff);
-        state.wsBackoff = Math.min(state.wsBackoff * 2, 15000);
-      };
-    }
-
-    document.getElementById("modeLoginBtn").onclick = () => {
-      state.authMode = "login";
-      document.getElementById("modeLoginBtn").classList.add("active");
-      document.getElementById("modeRegBtn").classList.remove("active");
-      document.getElementById("regExtras").classList.add("hidden");
-      document.getElementById("authSubmitBtn").textContent = "Log In";
-    };
-
-    document.getElementById("modeRegBtn").onclick = () => {
-      state.authMode = "register";
-      document.getElementById("modeRegBtn").classList.add("active");
-      document.getElementById("modeLoginBtn").classList.remove("active");
-      document.getElementById("regExtras").classList.remove("hidden");
-      document.getElementById("authSubmitBtn").textContent = "Create Account";
-    };
-
-    document.getElementById("closeAuthBtn").onclick = () => {
-      document.getElementById("authCard").classList.add("hidden");
-    };
-
-    document.getElementById("authForm").onsubmit = async (e) => {
-      e.preventDefault();
-      const username = document.getElementById("authUsername").value.trim();
-      const password = document.getElementById("authPassword").value;
-      const body = { username, password };
-      if (state.authMode === "register") {
-        body.display_name = document.getElementById("authDisplayName").value.trim();
-        body.bio = document.getElementById("authBio").value.trim();
-      }
-      try {
-        const res = await api(`/api/auth/${state.authMode}`, {
-          method: "POST",
-          body: JSON.stringify(body),
-        });
-        state.token = res.token;
-        state.user = res.user;
-        localStorage.setItem("relay_arcade_token", res.token);
-        renderHeader();
-        connectWS();
-        loadFeed();
-      } catch (err) {
-        showBanner(err.message);
-      }
-    };
-
-    document.getElementById("postForm").onsubmit = async (e) => {
-      e.preventDefault();
-      const ta = document.getElementById("postContent");
-      const content = ta.value.trim();
-      if (!content) return;
-      try {
-        await api("/api/posts", { method: "POST", body: JSON.stringify({ content }) });
-        ta.value = "";
-      } catch (err) {
-        showBanner(err.message);
-      }
-    };
-
-    document.getElementById("chatForm").onsubmit = (e) => {
-      e.preventDefault();
-      if (!state.user) return openAuth();
-      const input = document.getElementById("chatInput");
-      const content = input.value.trim();
-      if (!content || !state.ws || state.ws.readyState !== WebSocket.OPEN) return;
-      state.ws.send(JSON.stringify({ type: "chat", content }));
-      input.value = "";
-    };
-
-    document.getElementById("tabFeed").onclick = () => {
-      document.getElementById("tabFeed").classList.add("active");
-      document.getElementById("tabChat").classList.remove("active");
-      document.getElementById("feedView").classList.remove("hidden");
-      document.getElementById("chatView").classList.add("hidden");
-    };
-
-    document.getElementById("tabChat").onclick = () => {
-      document.getElementById("tabChat").classList.add("active");
-      document.getElementById("tabFeed").classList.remove("active");
-      document.getElementById("chatView").classList.remove("hidden");
-      document.getElementById("feedView").classList.add("hidden");
-    };
-
-    (async function boot() {
-      if (state.token) {
-        try {
-          const data = await api("/api/auth/me");
-          state.user = data.user;
-        } catch {
-          state.token = "";
-          localStorage.removeItem("relay_arcade_token");
-        }
-      }
-      renderHeader();
-      loadFeed();
-      loadChat();
-      connectWS();
-    })();
-  </script>
+  <div id="toast" class="toast hidden"></div>
+  <script src="/static/app.js"></script>
 </body>
 </html>
