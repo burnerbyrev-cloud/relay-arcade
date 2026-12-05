@@ -217,7 +217,8 @@ class ConnectionManager:
             return None
         in_from = stream_id in self._ws_streams.get(from_ws, ())
         in_to = stream_id in self._ws_streams.get(target_ws, ())
-        if not (in_from and in_to):
+        host_ws = self._stream_hosts.get(stream_id)
+        if not (in_from and in_to and (host_ws is from_ws or host_ws is target_ws)):
             return None
         return self._conn_ids.get(from_ws)
 

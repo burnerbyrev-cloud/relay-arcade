@@ -1,11 +1,9 @@
 services:
   - type: web
     name: relay-arcade
-    runtime: python
+    runtime: docker
     plan: free
-    rootDir: backend
-    buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT
+    dockerfilePath: ./rust-backend/Dockerfile
     healthCheckPath: /healthz
     envVars:
       - key: AUTH_SECRET

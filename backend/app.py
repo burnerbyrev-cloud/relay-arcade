@@ -448,15 +448,21 @@ async def search_users(
     term = f"%{q.strip().lower()}%"
 
     def _do() -> list[dict[str, Any]]:
+        params: list[Any] = [viewer_id]
+        block_sql = ""
+        if viewer_id > 0:
+            block_sql = "AND id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ? UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?)"
+            params.extend([viewer_id, viewer_id])
+        params.extend([term, term])
         rows = db.fetchall(
-            """
+            f"""
             SELECT id, username, display_name, bio, avatar_url, status_text, xp, favorite_games, created_at
             FROM users
-            WHERE id != ? AND (LOWER(username) LIKE ? OR LOWER(display_name) LIKE ?)
+            WHERE id != ? {block_sql} AND (LOWER(username) LIKE ? OR LOWER(display_name) LIKE ?)
             ORDER BY id DESC
             LIMIT 25
             """,
-            (viewer_id, term, term),
+            tuple(params),
         )
         return [_serialize_user(r) for r in rows]
 
@@ -1687,6 +1693,8 @@ async def update_chat_room(
             if int(conv["created_by"] or 0) != uid:
                 raise HTTPException(status_code=403, detail="Only the channel creator can rename this channel.")
             title = body.title.strip() if body.title is not None else conv["title"]
+            if body.title is not None and len(title) < 2:
+                raise HTTPException(status_code=400, detail="Channel name must be at least 2 characters.")
             game_tag = body.game_tag.strip() if body.game_tag is not None else conv["game_tag"]
             db.execute("UPDATE conversations SET title = ?, game_tag = ? WHERE id = ?", (title, game_tag or "General", conversation_id), conn=conn)
             info = _fetch_single_conversation(conversation_id, uid, conn=conn)
@@ -2128,19 +2136,24 @@ async def delete_conversation_message(
                 raise HTTPException(status_code=403, detail="You can only delete your own messages.")
             conv = db.fetchone("SELECT kind FROM conversations WHERE id = ?", (conversation_id,), conn=conn)
             assert conv is not None
-            db.execute("UPDATE conversations SET pinned_message_id = NULL WHERE id = ? AND pinned_message_id = ?", (conversation_id, message_id), conn=conn)
+            unpinned = db.execute("UPDATE conversations SET pinned_message_id = NULL WHERE id = ? AND pinned_message_id = ?", (conversation_id, message_id), conn=conn) > 0
             db.execute("DELETE FROM messages WHERE id = ?", (message_id,), conn=conn)
             member_ids = []
             if conv["kind"] != "public":
                 member_ids = [int(m["user_id"]) for m in db.fetchall("SELECT user_id FROM conversation_members WHERE conversation_id = ?", (conversation_id,), conn=conn)]
-            return conv["kind"], member_ids
+            return conv["kind"], member_ids, unpinned
 
-    kind, member_ids = await asyncio.to_thread(_do)
+    kind, member_ids, unpinned = await asyncio.to_thread(_do)
     payload = {"conversation_id": conversation_id, "message_id": message_id}
+    pin_payload = {"conversation_id": conversation_id, "pinned_message": None}
     if kind == "public":
         await ws_manager.broadcast("message_deleted", payload)
+        if unpinned:
+            await ws_manager.broadcast("channel_pinned", pin_payload)
     else:
         await ws_manager.send_to_users(member_ids, "message_deleted", payload)
+        if unpinned:
+            await ws_manager.send_to_users(member_ids, "channel_pinned", pin_payload)
     return {"deleted": True}
 
 

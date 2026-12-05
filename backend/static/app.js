@@ -115,24 +115,130 @@ function copyText(text, label = "Copied") {
   }
 }
 
-async function api(path, opts = {}, retries = 2) {
-  const headers = Object.assign({}, opts.headers || {});
-  if (!(opts.body instanceof FormData)) headers["Content-Type"] = "application/json";
-  if (state.token) headers.Authorization = `Bearer ${state.token}`;
+let topLoadDepth = 0;
+function setTopLoading(active) {
+  topLoadDepth = Math.max(0, topLoadDepth + (active ? 1 : -1));
+  document.getElementById("topProgress")?.classList.toggle("hidden", topLoadDepth === 0);
+}
 
-  const res = await fetch(path, Object.assign({}, opts, { headers }));
-  const data = await res.json().catch(() => ({}));
-  if (res.status === 503 && data.waking) {
-    document.getElementById("wakeBanner").classList.remove("hidden");
-    if (retries > 0) {
-      await new Promise((r) => setTimeout(r, 3500));
-      return api(path, opts, retries - 1);
+function exactTime(iso) {
+  if (!iso) return "";
+  let raw = String(iso).trim().replace(" ", "T");
+  if (!/[zZ]$|[+-]\d{2}:?\d{2}$/.test(raw)) raw += "Z";
+  const d = new Date(raw);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleString();
+}
+
+function skeletonPostsHTML(count = 3) {
+  return Array.from({ length: count }, (_, i) => `
+    <article class="post-card" aria-hidden="true">
+      <div class="row between">
+        <div class="row" style="flex:1">
+          <div class="skel skel-avatar"></div>
+          <div style="flex:1;max-width:190px;display:flex;flex-direction:column;gap:6px">
+            <div class="skel skel-line" style="width:65%"></div>
+            <div class="skel skel-line" style="width:45%;height:10px"></div>
+          </div>
+        </div>
+        <div class="skel skel-chip" style="height:20px;width:58px;border-radius:4px"></div>
+      </div>
+      <div style="margin:12px 0;display:flex;flex-direction:column;gap:7px">
+        <div class="skel skel-line" style="width:94%"></div>
+        <div class="skel skel-line" style="width:72%"></div>
+      </div>
+      ${i === 0 ? `<div class="skel skel-media"></div>` : ""}
+      <div class="row" style="margin-top:12px;gap:10px">
+        <div class="skel skel-chip"></div>
+        <div class="skel skel-chip"></div>
+        <div class="skel skel-chip" style="width:46px"></div>
+      </div>
+    </article>`).join("");
+}
+
+function skeletonStreamsHTML(count = 4) {
+  return Array.from({ length: count }, () => `
+    <div class="stream-tile" aria-hidden="true">
+      <div class="skel" style="height:112px;border-radius:0"></div>
+      <div style="padding:10px;display:flex;flex-direction:column;gap:7px">
+        <div class="skel skel-line" style="width:78%"></div>
+        <div class="skel skel-line" style="width:48%;height:10px"></div>
+      </div>
+    </div>`).join("");
+}
+
+function skeletonSquadsHTML(count = 3) {
+  return Array.from({ length: count }, () => `
+    <div class="card" aria-hidden="true">
+      <div class="row between" style="margin-bottom:10px">
+        <div style="flex:1;display:flex;flex-direction:column;gap:6px">
+          <div class="skel skel-line" style="width:52%"></div>
+          <div class="skel skel-line" style="width:36%;height:10px"></div>
+        </div>
+        <div class="skel" style="height:20px;width:62px;border-radius:4px"></div>
+      </div>
+      <div class="skel skel-line" style="width:86%;margin-bottom:12px"></div>
+      <div class="row"><div class="skel skel-chip" style="height:32px;width:76px;border-radius:8px"></div><div class="skel skel-chip" style="height:32px;width:76px;border-radius:8px"></div></div>
+    </div>`).join("");
+}
+
+function skeletonChatsHTML(count = 5) {
+  return Array.from({ length: count }, () => `
+    <div class="chat-item" aria-hidden="true">
+      <div class="skel skel-avatar"></div>
+      <div class="chat-item-body" style="display:flex;flex-direction:column;gap:7px">
+        <div class="skel skel-line" style="width:48%"></div>
+        <div class="skel skel-line" style="width:76%;height:10px"></div>
+      </div>
+    </div>`).join("");
+}
+
+function skeletonMessagesHTML() {
+  return [false, true, false, false, true].map((me, i) => `
+    <div class="skel-msg-row ${me ? "me" : ""}" aria-hidden="true">
+      ${!me ? `<div class="skel skel-avatar" style="width:32px;height:32px"></div>` : ""}
+      <div class="skel skel-bubble" style="width:${140 + (i % 3) * 55}px;height:${38 + (i % 2) * 16}px"></div>
+    </div>`).join("");
+}
+
+function skeletonProfileHTML() {
+  return `
+    <div class="profile-banner" aria-hidden="true"></div>
+    <div style="padding:0 16px 14px" aria-hidden="true">
+      <div class="row between" style="margin-top:-36px;margin-bottom:12px;align-items:flex-end">
+        <div class="skel skel-avatar-lg"></div>
+        <div class="row"><div class="skel" style="height:32px;width:82px;border-radius:8px"></div></div>
+      </div>
+      <div class="skel skel-line" style="width:42%;height:16px;margin-bottom:8px"></div>
+      <div class="skel skel-line" style="width:30%;margin-bottom:12px"></div>
+      <div class="skel skel-line" style="width:85%;margin-bottom:8px"></div>
+      <div class="skel skel-line" style="width:60%;margin-bottom:14px"></div>
+    </div>
+    <div class="feed-list">${skeletonPostsHTML(2)}</div>`;
+}
+
+async function api(path, opts = {}, retries = 2) {
+  setTopLoading(true);
+  try {
+    const headers = Object.assign({}, opts.headers || {});
+    if (!(opts.body instanceof FormData)) headers["Content-Type"] = "application/json";
+    if (state.token) headers.Authorization = `Bearer ${state.token}`;
+
+    const res = await fetch(path, Object.assign({}, opts, { headers }));
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 503 && data.waking) {
+      document.getElementById("wakeBanner").classList.remove("hidden");
+      if (retries > 0) {
+        await new Promise((r) => setTimeout(r, 3500));
+        return api(path, opts, retries - 1);
+      }
+      throw new Error("Server is waking up, please try again.");
     }
-    throw new Error("Server is waking up, please try again.");
+    document.getElementById("wakeBanner").classList.add("hidden");
+    if (!res.ok) throw new Error(data.detail || data.error || `HTTP ${res.status}`);
+    return data;
+  } finally {
+    setTopLoading(false);
   }
-  document.getElementById("wakeBanner").classList.add("hidden");
-  if (!res.ok) throw new Error(data.detail || data.error || `HTTP ${res.status}`);
-  return data;
 }
 
 function requireAuth(fn) {
@@ -395,13 +501,13 @@ function renderPostHTML(p) {
           ${avatarEl(p.author)}
           <div>
             <div style="font-weight:700;cursor:pointer" data-nav="/u/${esc(p.author.username)}">${esc(p.author.display_name)}</div>
-            <div class="muted" style="cursor:pointer" data-nav="/post/${p.id}">@${esc(p.author.username)} · ${esc(relTime(p.created_at))}${p.edited_at ? " · edited" : ""}</div>
+            <div class="muted" style="cursor:pointer" data-nav="/post/${p.id}" title="${esc(exactTime(p.created_at))}">@${esc(p.author.username)} · ${esc(relTime(p.created_at))}${p.edited_at ? " · edited" : ""}</div>
           </div>
         </div>
         <span class="game-tag" style="cursor:pointer" data-nav="/games/${encodeURIComponent(p.game_tag)}">${esc(p.game_tag)}</span>
       </div>
       ${p.content ? `<div class="post-text">${esc(p.content)}</div>` : ""}
-      ${p.image_url ? `<img class="post-media" src="${esc(p.image_url)}" alt="" data-action="open-image" data-url="${esc(p.image_url)}" />` : ""}
+      ${p.image_url ? `<img class="post-media" loading="lazy" src="${esc(p.image_url)}" alt="" data-action="open-image" data-url="${esc(p.image_url)}" />` : ""}
       <div class="post-footer">
         <div class="row" style="gap:4px">
           <button class="post-act ${p.liked_by_me ? "active" : ""}" type="button" data-action="like-post" data-id="${p.id}">
@@ -499,18 +605,23 @@ function renderActivePostContainers() {
 }
 
 async function loadRightRail() {
+  const rl = document.getElementById("rightLiveList");
+  const rs = document.getElementById("rightSquadList");
+  if (!rl.textContent.trim()) rl.innerHTML = `<div class="skel skel-line" style="width:85%;margin-bottom:8px"></div><div class="skel skel-line" style="width:65%"></div>`;
+  if (!rs.textContent.trim()) rs.innerHTML = `<div class="skel skel-line" style="width:80%;margin-bottom:8px"></div><div class="skel skel-line" style="width:60%"></div>`;
   try {
     const [stRes, sqRes] = await Promise.all([api("/api/streams"), api("/api/squads")]);
-    const rl = document.getElementById("rightLiveList");
     rl.innerHTML = stRes.streams.length
       ? stRes.streams.slice(0, 4).map((s) => `<div style="padding:6px 0;cursor:pointer;border-bottom:1px solid var(--border)" data-nav="/live/${s.id}"><strong>${esc(s.title)}</strong><div class="muted">@${esc(s.host.username)} · ${esc(s.game_tag)}</div></div>`).join("")
       : `<div class="muted">No streams live right now.</div>`;
 
-    const rs = document.getElementById("rightSquadList");
     rs.innerHTML = sqRes.squads.length
       ? sqRes.squads.slice(0, 4).map((s) => `<div style="padding:6px 0;cursor:pointer;border-bottom:1px solid var(--border)" data-nav="/squads/${s.id}"><strong>${esc(s.name)}</strong><div class="muted">${s.member_count}/${s.max_members} members · ${esc(s.game_tag)}</div></div>`).join("")
       : `<div class="muted">No squads created yet.</div>`;
-  } catch {}
+  } catch {
+    rl.innerHTML = `<div class="muted">Unable to load streams.</div>`;
+    rs.innerHTML = `<div class="muted">Unable to load squads.</div>`;
+  }
 }
 
 /* --- Channels / Messenger UI (Reactions, Pins, Edit, Rename, Kick) --- */
@@ -603,12 +714,13 @@ function buildMessageEl(m, isPending = false) {
     : "";
   const timeTxt = relTime(m.created_at) || (isPending ? "sending" : "");
   const inMainChannel = state.activeConversation && state.activeConversation.id === m.conversation_id;
+  const canPin = inMainChannel && state.user && (state.activeConversation.kind !== "public" || state.activeConversation.created_by === state.user.id);
   const actionsHTML = m.id
     ? `<div class="msg-actions">
-         <span>${esc(timeTxt)}${m.edited_at ? " (edited)" : ""}</span>
+         <span title="${esc(exactTime(m.created_at))}">${esc(timeTxt)}${m.edited_at ? " (edited)" : ""}</span>
          <button type="button" data-action="reply-msg" data-id="${m.id}" data-user="${esc(m.author.username)}" data-text="${esc(m.content || "[Image]")}">Reply</button>
          <button type="button" data-action="toggle-react-picker" data-id="${m.id}">React</button>
-         ${inMainChannel ? `<button type="button" data-action="pin-msg" data-id="${m.id}">Pin</button>` : ""}
+         ${canPin ? `<button type="button" data-action="pin-msg" data-id="${m.id}">Pin</button>` : ""}
          ${isMe && m.content ? `<button type="button" data-action="edit-msg" data-id="${m.id}">Edit</button>` : ""}
          ${isMe ? `<button type="button" data-action="delete-msg" data-id="${m.id}">Delete</button>` : ""}
        </div>
@@ -680,6 +792,9 @@ async function openChatConversation(conversationId, pushUrl = true) {
     navigate(`/channels/${conversationId}`);
     return;
   }
+  document.getElementById("pageChannels").classList.add("in-thread");
+  if (window.innerWidth < 900) document.getElementById("appRoot").classList.add("hide-bnav");
+  document.getElementById("threadMessages").innerHTML = skeletonMessagesHTML();
   try {
     const data = await api(`/api/chats/${conversationId}/messages`);
     state.activeConversation = data.conversation;
@@ -712,6 +827,9 @@ async function openChatConversation(conversationId, pushUrl = true) {
     renderAllMessages("threadMessages", state.messages);
     renderChatInbox();
   } catch (err) {
+    document.getElementById("pageChannels").classList.remove("in-thread");
+    document.getElementById("appRoot").classList.remove("hide-bnav");
+    document.getElementById("threadMessages").innerHTML = `<div class="card" style="margin:14px">${esc(err.message)}</div>`;
     showToast(err.message);
   }
 }
@@ -743,7 +861,12 @@ async function openChannelInfoPanel() {
 
 /* --- Page Loaders --- */
 async function loadFeed(reset = true) {
-  if (reset) { state.postsOffset = 0; state.posts = []; }
+  if (reset) {
+    state.postsOffset = 0;
+    state.posts = [];
+    document.getElementById("feedLoadMoreWrap").classList.add("hidden");
+    document.getElementById("feedList").innerHTML = skeletonPostsHTML(3);
+  }
   try {
     const qs = new URLSearchParams({ feed: state.feedMode, limit: "25", offset: String(state.postsOffset) });
     if (state.gameFilter !== "All") qs.set("game", state.gameFilter);
@@ -755,21 +878,33 @@ async function loadFeed(reset = true) {
     state.postsHasMore = data.posts.length === 25;
     renderActivePostContainers();
   } catch (err) {
+    if (reset) {
+      document.getElementById("feedList").innerHTML = `<div class="card" style="margin:12px 14px"><strong>Unable to load posts</strong><div class="muted" style="margin:6px 0 10px">${esc(err.message)}</div><button class="btn btn-sm" id="feedRetryBtn" type="button">Retry</button></div>`;
+    }
     showToast(err.message);
   }
 }
 
 async function loadStreams() {
+  const grid = document.getElementById("liveStreamsGrid");
+  if (!state.streams.length && !document.getElementById("pageLive").classList.contains("hidden")) {
+    grid.innerHTML = skeletonStreamsHTML(4);
+  }
   try {
     const data = await api("/api/streams");
     state.streams = data.streams;
     renderStreams();
-  } catch {}
+  } catch {
+    if (!state.streams.length) {
+      grid.innerHTML = `<div class="card" style="grid-column:1/-1">Unable to load live streams.</div>`;
+    }
+  }
 }
 
 async function loadSquads() {
   if (state.squadAbort) state.squadAbort.abort();
   state.squadAbort = new AbortController();
+  document.getElementById("squadsList").innerHTML = skeletonSquadsHTML(3);
   try {
     const qs = new URLSearchParams();
     if (state.squadGameFilter !== "All") qs.set("game", state.squadGameFilter);
@@ -802,6 +937,7 @@ async function loadSquads() {
 }
 
 async function loadSquadDetail(squadId) {
+  document.getElementById("pageSquadDetail").innerHTML = skeletonSquadsHTML(2);
   try {
     const data = await api(`/api/squads/${squadId}`);
     const s = data.squad;
@@ -844,6 +980,7 @@ async function loadSquadDetail(squadId) {
 }
 
 async function loadPostDetail(postId) {
+  document.getElementById("pagePostDetail").innerHTML = `<div class="feed-list">${skeletonPostsHTML(1)}</div>`;
   try {
     const [pRes, cRes] = await Promise.all([api(`/api/posts/${postId}`), api(`/api/posts/${postId}/comments`)]);
     state.openComments[postId] = cRes.comments;
@@ -860,6 +997,7 @@ async function loadProfilePage(username, appendPosts = false) {
     if (!appendPosts) {
       state.profileUsername = username;
       state.profilePostsOffset = 0;
+      document.getElementById("pageProfile").innerHTML = skeletonProfileHTML();
     }
     const offset = state.profilePostsOffset;
     const reqs = [api(`/api/users/${encodeURIComponent(username)}/posts?limit=20&offset=${offset}`)];
@@ -934,7 +1072,7 @@ async function loadProfilePage(username, appendPosts = false) {
 async function loadGameHub(tag) {
   document.getElementById("appBarTitle").textContent = `${tag} Hub`;
   const box = document.getElementById("pageGameHub");
-  box.innerHTML = `<div style="padding:16px" class="muted">Loading ${esc(tag)} community...</div>`;
+  box.innerHTML = `<div style="padding:14px;display:flex;flex-direction:column;gap:14px">${skeletonSquadsHTML(1)}<div class="streams-grid" style="padding:0">${skeletonStreamsHTML(2)}</div>${skeletonPostsHTML(2)}</div>`;
   try {
     const enc = encodeURIComponent(tag);
     const [stRes, sqRes, pRes, cRes] = await Promise.all([
@@ -966,6 +1104,7 @@ async function loadBookmarks() {
     document.getElementById("bookmarksList").innerHTML = `<div class="card" style="margin:14px">Sign in to view saved posts.</div>`;
     return;
   }
+  document.getElementById("bookmarksList").innerHTML = skeletonPostsHTML(2);
   try {
     const data = await api("/api/bookmarks");
     cachePosts(data.posts);
@@ -980,6 +1119,7 @@ async function loadBookmarks() {
 async function runSearch(q) {
   if (state.searchAbort) state.searchAbort.abort();
   state.searchAbort = new AbortController();
+  document.getElementById("searchResults").innerHTML = skeletonChatsHTML(4);
   try {
     const res = await api(`/api/search?q=${encodeURIComponent(q)}`, { signal: state.searchAbort.signal });
     cachePosts(res.posts);
@@ -999,6 +1139,7 @@ async function loadNotificationsPage() {
     document.getElementById("notifList").innerHTML = `<div class="card" style="margin:14px">Sign in to view notifications.</div>`;
     return;
   }
+  document.getElementById("notifList").innerHTML = skeletonChatsHTML(4);
   try {
     const data = await api("/api/notifications");
     document.getElementById("notifList").innerHTML = data.notifications.length
@@ -1025,6 +1166,9 @@ function updateNotifBadges(count) {
 async function loadChats(q = "") {
   if (state.chatAbort) state.chatAbort.abort();
   state.chatAbort = new AbortController();
+  if (state.route.startsWith("/channels") && !state.inbox.length && !state.publicRooms.length) {
+    document.getElementById("chatListScroll").innerHTML = skeletonChatsHTML(5);
+  }
   try {
     const qs = q ? `?q=${encodeURIComponent(q)}` : "";
     const data = await api(`/api/chats${qs}`, { signal: state.chatAbort.signal });
@@ -1032,7 +1176,11 @@ async function loadChats(q = "") {
     state.publicRooms = data.public_rooms;
     if (state.route.startsWith("/channels")) renderChatInbox();
     else updateUnreadBadges();
-  } catch {}
+  } catch (err) {
+    if (err.name !== "AbortError" && state.route.startsWith("/channels") && !state.inbox.length && !state.publicRooms.length) {
+      document.getElementById("chatListScroll").innerHTML = `<div style="padding:20px 14px" class="muted">Unable to load channels.</div>`;
+    }
+  }
 }
 
 async function loadNotificationsCount() {
@@ -1110,7 +1258,6 @@ async function captureLiveSource() {
   if (!state.user) return;
   const includeMic = document.getElementById("liveIncludeMic").checked;
   const st = document.getElementById("liveCaptureStatus");
-  stopCaptureStreamsOnly();
   st.textContent = "Requesting permission...";
 
   try {
@@ -1132,7 +1279,6 @@ async function captureLiveSource() {
       primary = await navigator.mediaDevices.getUserMedia({ video: false, audio: true });
     }
 
-    state.localPrimaryStream = primary;
     let micTracks = [];
     if (state.liveMode === "screen" && includeMic && navigator.mediaDevices?.getUserMedia) {
       try {
@@ -1145,40 +1291,54 @@ async function captureLiveSource() {
 
     const out = new MediaStream(primary.getVideoTracks());
     const priAudio = primary.getAudioTracks();
+    let newCtx = null;
     if (priAudio.length > 0 && micTracks.length > 0) {
-      const ctx = new AudioContext();
-      await ctx.resume();
-      const dest = ctx.createMediaStreamDestination();
-      ctx.createMediaStreamSource(new MediaStream(priAudio)).connect(dest);
-      ctx.createMediaStreamSource(new MediaStream(micTracks)).connect(dest);
+      newCtx = new AudioContext();
+      await newCtx.resume();
+      const dest = newCtx.createMediaStreamDestination();
+      newCtx.createMediaStreamSource(new MediaStream(priAudio)).connect(dest);
+      newCtx.createMediaStreamSource(new MediaStream(micTracks)).connect(dest);
       dest.stream.getAudioTracks().forEach((t) => out.addTrack(t));
-      state.localAudioCtx = ctx;
     } else if (priAudio.length > 0) {
       priAudio.forEach((t) => out.addTrack(t));
     } else if (micTracks.length > 0) {
       micTracks.forEach((t) => out.addTrack(t));
     }
 
-    out.getVideoTracks().forEach((t) => {
+    const oldPrimary = state.localPrimaryStream;
+    const oldMedia = state.localMedia;
+    const oldCtx = state.localAudioCtx;
+
+    out.getTracks().forEach((t) => {
       t.onended = () => {
-        if (state.hostStream) stopHostBroadcast(true);
-        else stopCaptureStreamsOnly();
+        if (state.localMedia === out && state.hostStream) stopHostBroadcast(true);
+        else if (state.localMedia === out) stopCaptureStreamsOnly();
       };
     });
 
+    state.localPrimaryStream = primary;
     state.localMedia = out;
+    state.localAudioCtx = newCtx;
+
+    if (oldPrimary) oldPrimary.getTracks().forEach((t) => { t.onended = null; t.stop(); });
+    if (oldMedia) oldMedia.getTracks().forEach((t) => { t.onended = null; t.stop(); });
+    if (oldCtx) oldCtx.close().catch(() => {});
+
     const pv = document.getElementById("livePreviewVideo");
     if (out.getVideoTracks().length > 0) {
       pv.srcObject = out;
       pv.classList.remove("hidden");
     } else {
+      pv.srcObject = null;
       pv.classList.add("hidden");
     }
     st.textContent = `${state.liveMode.toUpperCase()} ready (${out.getVideoTracks().length}v / ${out.getAudioTracks().length}a)`;
     document.getElementById("liveSubmitBtn").disabled = false;
   } catch (err) {
-    stopCaptureStreamsOnly();
-    st.textContent = "Capture cancelled";
+    if (!state.hostStream) {
+      stopCaptureStreamsOnly();
+      st.textContent = "Capture cancelled";
+    }
     showToast(err.message || "Could not capture media source.");
   }
 }
@@ -1195,8 +1355,11 @@ async function captureFrameBlobUrl() {
     if (!blob) return "";
     const fd = new FormData();
     fd.append("file", blob, "thumb.jpg");
-    const up = await api("/api/uploads", { method: "POST", body: fd });
-    return up.url;
+    const headers = state.token ? { Authorization: `Bearer ${state.token}` } : {};
+    const res = await fetch("/api/uploads", { method: "POST", headers, body: fd });
+    if (!res.ok) return "";
+    const up = await res.json().catch(() => ({}));
+    return up.url || "";
   } catch {
     return "";
   }
@@ -1232,7 +1395,7 @@ async function createHostPeerForViewer(streamId, viewerId) {
     if (ev.candidate) sendRtcSignal(streamId, viewerId, { ice: ev.candidate });
   };
   pc.onconnectionstatechange = () => {
-    if (["failed", "closed", "disconnected"].includes(pc.connectionState)) {
+    if (pc.connectionState === "failed" || pc.connectionState === "closed") {
       pc.close();
       state.rtcPeers.delete(viewerId);
     }
@@ -1252,7 +1415,7 @@ async function handleIncomingRtcSignal(msgData) {
   if (!entry && !isHost) {
     const cfg = await ensureRtcConfig();
     const pc = new RTCPeerConnection(cfg);
-    entry = { pc, pendingIce: [] };
+    entry = { pc, pendingIce: [], remoteStream: new MediaStream() };
     state.rtcPeers.set(from_id, entry);
 
     pc.onicecandidate = (ev) => {
@@ -1260,14 +1423,24 @@ async function handleIncomingRtcSignal(msgData) {
     };
     pc.ontrack = (ev) => {
       const vid = document.getElementById("streamStageVideo");
-      const remoteStream = ev.streams?.[0] || new MediaStream([ev.track]);
+      const remoteStream = ev.streams?.[0] || entry.remoteStream;
+      if (!ev.streams?.[0] && !entry.remoteStream.getTracks().includes(ev.track)) {
+        entry.remoteStream.addTrack(ev.track);
+      }
       if (vid.srcObject !== remoteStream) {
         vid.srcObject = remoteStream;
         vid.muted = true;
         vid.play().catch(() => {});
       }
-      document.getElementById("streamStagePlaceholder").classList.add("hidden");
-      if (remoteStream.getAudioTracks().length > 0 && vid.muted) {
+      const ph = document.getElementById("streamStagePlaceholder");
+      const phText = document.getElementById("streamStageStatus");
+      if (remoteStream.getVideoTracks().length > 0 || ev.track.kind === "video") {
+        ph.classList.add("hidden");
+      } else {
+        phText.textContent = "Voice Stage Live — Audio Active";
+        ph.classList.remove("hidden");
+      }
+      if ((remoteStream.getAudioTracks().length > 0 || ev.track.kind === "audio") && vid.muted) {
         document.getElementById("streamUnmuteBtn").classList.remove("hidden");
       }
     };
@@ -1323,7 +1496,12 @@ async function openStreamDetail(streamId) {
       vid.srcObject = state.localMedia;
       vid.muted = true;
       vid.play().catch(() => {});
-      ph.classList.add("hidden");
+      if (state.localMedia.getVideoTracks().length > 0) {
+        ph.classList.add("hidden");
+      } else {
+        phText.textContent = "Voice Stage Live — Audio Active";
+        ph.classList.remove("hidden");
+      }
     } else if (isHost) {
       vid.srcObject = null;
       phText.textContent = "Host stream interrupted (tab reloaded) — re-attach source or End broadcast.";
@@ -1415,6 +1593,9 @@ function connectWS() {
       const merged = Object.assign({}, msg.data, old ? { liked_by_me: old.liked_by_me, bookmarked_by_me: old.bookmarked_by_me } : {});
       syncPostInDom(merged);
     } else if (msg.type === "post_deleted") {
+      if (state.route === `/post/${msg.data.post_id}`) {
+        document.getElementById("pagePostDetail").innerHTML = `<div class="card" style="margin:14px">This post was deleted.</div>`;
+      }
       removePostInDom(msg.data.post_id);
     } else if (msg.type === "post_liked") {
       updatePostLikeInDom(msg.data.post_id, msg.data.like_count);
@@ -1487,7 +1668,13 @@ function connectWS() {
           document.querySelector(`#${boxId} [data-msg-id="${message_id}"]`)?.replaceWith(buildMessageEl(m));
         }
       };
-      if (state.activeConversation?.id === conversation_id) updateMsg(state.messages, "threadMessages");
+      if (state.activeConversation?.id === conversation_id) {
+        updateMsg(state.messages, "threadMessages");
+        if (state.activeConversation.pinned_message?.id === message_id) {
+          state.activeConversation.pinned_message.content = content;
+          renderPinnedBanner(state.activeConversation);
+        }
+      }
       if (state.activeStream?.conversation_id === conversation_id) updateMsg(state.streamMessages, "streamMessages");
     } else if (msg.type === "message_deleted") {
       const { conversation_id, message_id } = msg.data;
@@ -1586,14 +1773,21 @@ async function doLogout() {
 
 /* --- Image Upload Helper (Attach, Paste, Drop) --- */
 async function uploadChatImageFile(file) {
-  if (!requireAuth() || !state.activeConversation || !file) return;
+  const cid = state.activeConversation?.id || state.activeStream?.conversation_id;
+  if (!requireAuth() || !cid || !file) return;
+  showToast("Uploading image...");
+  const replyId = state.activeConversation ? (state.replyTo?.id || null) : null;
+  if (state.activeConversation) {
+    state.replyTo = null;
+    closeEl("replyPreviewBar");
+  }
   try {
     const fd = new FormData();
     fd.append("file", file);
     const up = await api("/api/uploads", { method: "POST", body: fd });
-    await api(`/api/chats/${state.activeConversation.id}/messages`, {
+    await api(`/api/chats/${cid}/messages`, {
       method: "POST",
-      body: JSON.stringify({ content: "", image_url: up.url }),
+      body: JSON.stringify({ content: "", image_url: up.url, reply_to_id: replyId }),
     });
   } catch (err) { showToast(err.message); }
 }
@@ -1618,6 +1812,8 @@ async function uploadPostImageFile(file) {
 
 /* --- Delegated Click & Submit Handlers --- */
 document.addEventListener("click", async (e) => {
+  document.querySelectorAll(".react-picker:not(.hidden)").forEach((el) => el.classList.add("hidden"));
+
   const closeTarget = e.target.closest("[data-close]");
   if (closeTarget && (e.target === closeTarget || closeTarget.tagName === "BUTTON")) {
     closeEl(closeTarget.dataset.close);
@@ -1628,7 +1824,8 @@ document.addEventListener("click", async (e) => {
   if (modeBtn) {
     state.liveMode = modeBtn.dataset.liveMode;
     document.querySelectorAll("[data-live-mode]").forEach((b) => b.classList.toggle("active", b === modeBtn));
-    stopCaptureStreamsOnly();
+    document.getElementById("liveIncludeMicWrap")?.classList.toggle("hidden", state.liveMode === "audio");
+    if (!state.hostStream) stopCaptureStreamsOnly();
     return;
   }
 
@@ -1747,16 +1944,19 @@ document.addEventListener("click", async (e) => {
       document.getElementById("replyPreviewText").textContent = `Replying to @${state.replyTo.username}: ${state.replyTo.content.slice(0, 50)}`;
       openEl("replyPreviewBar");
       document.getElementById("threadInput").focus();
-    } else if (act === "edit-msg" && state.activeConversation) {
-      const m = state.messages.find((x) => x.id === id);
-      if (m) {
-        state.editMsg = { conversation_id: state.activeConversation.id, id };
+    } else if (act === "edit-msg") {
+      const cid = state.activeConversation?.id || state.activeStream?.conversation_id;
+      const m = [...state.messages, ...state.streamMessages].find((x) => x.id === id);
+      if (cid && m) {
+        state.editMsg = { conversation_id: cid, id };
         document.getElementById("editMsgInput").value = m.content;
         openEl("editMsgSheet");
       }
     } else if (act === "toggle-react-picker") {
       const picker = document.querySelector(`[data-react-picker="${id}"]`);
-      if (picker) picker.classList.toggle("hidden");
+      const wasHidden = picker?.classList.contains("hidden");
+      document.querySelectorAll(".react-picker").forEach((el) => el.classList.add("hidden"));
+      if (picker && wasHidden) picker.classList.remove("hidden");
     } else if (act === "react-msg" && requireAuth()) {
       const cid = state.activeConversation?.id || state.activeStream?.conversation_id;
       const emoji = actionEl.dataset.emoji;
@@ -1886,6 +2086,7 @@ document.addEventListener("change", async (e) => {
 });
 
 document.addEventListener("click", (e) => {
+  if (e.target.id === "feedRetryBtn") loadFeed(true);
   if (e.target.id === "topSignInBtn" || e.target.id === "sideSignInBtn" || e.target.id === "inboxSignInBtn") openEl("authSheet");
   if (e.target.id === "sideLogoutBtn" || e.target.id === "profLogoutBtn") doLogout();
   if (e.target.id === "emptyGoLiveBtn" || e.target.id === "hubGoLiveBtn") requireAuth(() => openLiveSheet());
@@ -1906,10 +2107,15 @@ document.addEventListener("click", (e) => {
   }
   if (e.target.id === "flipCamBtn" && state.localMedia) {
     state.liveFacing = state.liveFacing === "user" ? "environment" : "user";
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: state.liveFacing }, audio: false }).then((ns) => {
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: state.liveFacing, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }).then((ns) => {
       const nextTrack = ns.getVideoTracks()[0];
       if (!nextTrack) return;
+      nextTrack.onended = () => {
+        if (state.hostStream) stopHostBroadcast(true);
+        else stopCaptureStreamsOnly();
+      };
       state.localMedia.getVideoTracks().forEach((oldT) => {
+        oldT.onended = null;
         state.rtcPeers.forEach(({ pc }) => {
           pc.getSenders().forEach((sender) => { if (sender.track === oldT) sender.replaceTrack(nextTrack); });
         });
@@ -1917,6 +2123,7 @@ document.addEventListener("click", (e) => {
         oldT.stop();
       });
       state.localMedia.addTrack(nextTrack);
+      state.localPrimaryStream = ns;
     }).catch((err) => showToast(err.message));
   }
 });
@@ -1936,6 +2143,7 @@ function openLiveSheet() {
     state.liveMode = "camera";
     document.querySelectorAll("[data-live-mode]").forEach((b) => b.classList.toggle("active", b.dataset.liveMode === "camera"));
   }
+  document.getElementById("liveIncludeMicWrap")?.classList.toggle("hidden", state.liveMode === "audio");
   openEl("liveSheet");
 }
 
@@ -2341,11 +2549,14 @@ document.getElementById("liveForm").onsubmit = async (e) => {
     state.hostStream = res.stream;
     document.getElementById("liveForm").reset();
     closeEl("liveSheet");
-    state.thumbTimer = setInterval(async () => {
-      if (!state.hostStream) return;
-      const u = await captureFrameBlobUrl();
-      if (u) api(`/api/streams/${state.hostStream.id}`, { method: "PATCH", body: JSON.stringify({ thumbnail_url: u }) }).catch(() => {});
-    }, 25000);
+    if (thumbUrl) {
+      state.thumbTimer = setInterval(async () => {
+        if (!state.hostStream) return;
+        const u = await captureFrameBlobUrl();
+        if (u) api(`/api/streams/${state.hostStream.id}`, { method: "PATCH", body: JSON.stringify({ thumbnail_url: u }) }).catch(() => {});
+        else { clearInterval(state.thumbTimer); state.thumbTimer = null; }
+      }, 25000);
+    }
     navigate(`/live/${res.stream.id}`);
   } catch (err) {
     showToast(err.message);

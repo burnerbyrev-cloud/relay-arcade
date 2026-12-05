@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <title>Relay Arcade</title>
-  <link rel="stylesheet" href="/static/styles.css?v=5" />
+  <link rel="stylesheet" href="/static/styles.css?v=6" />
 </head>
 <body>
   <div id="appRoot" class="app">
@@ -52,6 +52,7 @@
 
     <!-- Main Workspace -->
     <div class="workspace">
+      <div id="topProgress" class="top-progress hidden"></div>
       <div id="wakeBanner" class="wake-banner hidden">
         <span>Waking backend from sleep, retrying...</span>
       </div>
@@ -589,7 +590,7 @@
           <button type="button" class="chip" data-live-mode="audio">Voice Stage</button>
         </div>
         <div id="screenUnsupportedHint" class="muted hidden" style="margin-bottom:8px;color:var(--orange)">Screen capture is not supported in this browser — switch to Camera + Mic or Voice Stage.</div>
-        <label class="row muted" style="margin-bottom:10px;cursor:pointer">
+        <label id="liveIncludeMicWrap" class="row muted" style="margin-bottom:10px;cursor:pointer">
           <input id="liveIncludeMic" type="checkbox" checked />
           <span>Include microphone audio</span>
         </label>
@@ -609,6 +610,6 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="/static/app.js?v=5"></script>
+  <script src="/static/app.js?v=6"></script>
 </body>
 </html>

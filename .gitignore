@@ -6,3 +6,5 @@ __pycache__/
 .env
 .wrangler/
 node_modules/
+target/
+rust-backend/target/
